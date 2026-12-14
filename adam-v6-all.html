@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ADAM — كل الشاشات (v6)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="adam-v6.css">
+<link rel="stylesheet" href="adam-v6-screens.css">
+<link rel="stylesheet" href="adam-v6-home.css">
+<link rel="stylesheet" href="adam-v6-plan.css">
+<link rel="stylesheet" href="adam-v6-plus.css">
+<link rel="stylesheet" href="adam-v6-health.css">
+<link rel="stylesheet" href="adam-v6-social.css">
+<link rel="stylesheet" href="adam-v6-book.css">
+<link rel="stylesheet" href="adam-v6-coach-program.css">
+<link rel="stylesheet" href="adam-admin-v6.css">
+<link rel="stylesheet" href="adam-v6-agent-screens.css">
+<link rel="stylesheet" href="adam-v6-client.css">
+<style>
+  html,body{margin:0;padding:0;background:#050b11}
+  #app{min-height:100vh}
+  /* حاوية الطبقة القديمة: بتتخلق فاضية وبتغطي الشاشة كلها بـz-index 9000.
+     في الصفحة دي الشاشات بتترسم جوه .v6-body، فبنخفيها وهي فاضية بس. */
+  /* شاشات مسار العميل (c-*) بترسم خلفية صلبة #050b11 فوق تدرّج v6، فبتبان
+     كلوحة سودة جوّه الشاشة. بنخليها شفافة عشان تفضل على نفس خلفية v6. */
+  .v6-body .c-screen.c-page{background:transparent}
+  #adam-v6-mount:not(:has(*)){display:none!important}
+  /* ---- دليل الشاشات (اختياري، شاشة واحدة من الشاشات) ---- */
+  .v6-app .all-hd{padding:10px 2px 14px}
+  .v6-app .all-t{font-size:24px;font-weight:700}
+  .v6-app .all-s{font-size:12.5px;color:var(--v6-mut);margin-top:6px;line-height:1.7}
+  .v6-app .all-g{margin:0 0 18px}
+  .v6-app .all-gh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#cfe3dc;margin:0 2px 8px}
+  .v6-app .all-gh i{flex:1;height:1px;background:rgba(120,255,205,.14);border-radius:1px}
+  .v6-app .all-gh b{font-weight:600;font-size:11.5px;color:var(--v6-mut2);min-width:18px;text-align:end}
+  .v6-app .all-list{display:flex;flex-direction:column;gap:6px}
+  .v6-app .all-row{display:flex;align-items:center;gap:10px;width:100%;text-align:start;cursor:pointer;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:14px;
+    padding:11px 13px;color:var(--v6-txt);font:inherit;font-size:14px;font-weight:500;
+    -webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s}
+  .v6-app .all-row:active{background:rgba(51,224,124,.14);border-color:rgba(51,224,124,.35)}
+  .v6-app .all-row .all-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v6-app .all-row code{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--v6-mut2);direction:ltr}
+  .v6-app .all-row svg{flex:none;opacity:.55}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="adam-v6.js"></script>
+<script src="adam-v6-router.js"></script>
+<script src="adam-v6-home.js"></script>
+<script src="adam-v6-plan.js"></script>
+<script src="adam-v6-plus.js"></script>
+<script src="adam-v6-health.js"></script>
+<script type="module" src="adam-v6-social.js"></script>
+<script src="adam-v6-book.js"></script>
+<script src="adam-v6-classes.js"></script>
+<script src="adam-v6-bookings.js"></script>
+<script src="adam-v6-class-detail.js"></script>
+<script src="adam-v6-coach.js"></script>
+<script src="adam-v6-coach-extras.js"></script>
+<script src="adam-v6-clients.js"></script>
+<script src="adam-v6-providers.js"></script>
+<script src="adam-v6-clearance.js"></script>
+<script src="adam-v6-agent-screens.js"></script>
+<script src="adam-v6-doors.js"></script>
+<script src="adam-admin-v6.js"></script>
+<script src="adam-v6-provider-subscription.js"></script>
+<script src="adam-v6-client.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5 16.5 12l-7 7"/></svg>';
+
+  /* ترتيب المجموعات في دليل الشاشات. أي شاشة مسجّلة مش مذكورة هنا بتقع في
+     «شاشات تانية» — فالدليل بيفضل كامل لوحد ما حد يزوّد شاشات. */
+  var GROUPS = [
+    { t: 'الشاشات الأساسية', k: ['home','workout','session','muscle2','sport','tools','library','recipes','progress2','nutrition','done','stretch','profile','musclemap','anatomy','biomech','mechanics','exercise','week','week-dial','tiles','search','course','commit','first4','hub','hubitem'] },
+    { t: 'الكلاسات والحجز', k: ['classes','classes-coach','classdetail','class-detail','bookings','bookings-coach','bookingdetail','notif','notif-compat'] },
+    { t: 'المتجر والدفع', k: ['c-store','c-cart','c-checkout','c-orders','c-place','soc-points'] },
+    { t: 'الحساب والدخول', k: ['c-welcome','c-login','c-signup','c-verify','c-form','c-trial','c-loadfail','c-profile','c-subscription','c-provider','c-provider-sub','c-specialists','c-team','c-team-spec','c-explore','c-food-lib','provider-subscription'] },
+    { t: 'المجتمع والشات', k: ['soc-team','soc-chat','soc-thread','soc-newchat','soc-friends','soc-story','soc-story-new','soc-challenges','soc-notif','soc-complaints','soc-consult','soc-squads','friends','competitions','teams','team-pick','team-edit'] },
+    { t: 'ADAM+', k: ['plus-today','plus-plan','plus-food','plus-recipes','plus-recipe','plus-lib','plus-ex','plus-stretch','plus-tests','plus-chal','plus-events','plus-journeys','plus-stations','plus-music','plus-tools','plus-me','plus-rehab'] },
+    { t: 'الصحة والتأهيل', k: ['injury','medlib','medarticle','cycle','safety','physio','physio-history','physio-mod','rehab','rehab-area','rehab-tpl','rehab-upload','clearance','supplements','suppitem','tests','checkins','measure','inbody','photos','devices','equipment','adherence','modality-library'] },
+    { t: 'المدرب والمزوّدون', k: ['coach-program','coach-program-edit','clients','providers','specialists','plan','mylib','calculators','offerform'] },
+    { t: 'الإدارة (تحتاج حساب)', k: ['adm-admin','adm-exercises','adm-foods','adm-sports','adm-supplements','adm-tasks','adm-team','adm-plan'] }
+  ];
+
+  function reg() { return window.ADAMV6_SCREENS || {}; }
+  /* أسماء عربية للمفاتيح اللي موديولاتها مسجّلة إنجليزي بس */
+  var LABELS = {
+    'session':'حصة التمرين','muscle2':'اختيار العضلة','progress2':'تقدّمي','nutrition':'أكلي',
+    'done':'خلّصت','week':'أسبوعك','week-dial':'قرص الأسبوع','tiles':'الأدوات','search':'البحث',
+    'course':'الدورة','commit':'الالتزام','first4':'البداية','hub':'مركز الأدوات','hubitem':'تفاصيل أداة',
+    'exercise':'تفاصيل التمرين','anatomy':'اكتشف جسمك','biomech':'البيوميكانيك','mechanics':'ميكانيكا الحركة',
+    'notif-compat':'الإشعارات','friends':'الأصدقاء','competitions':'المسابقات','teams':'الفرق',
+    'home-layer':'الرئيسية (طبقة)','library':'المكتبة','plan':'خطتك','mylib':'مكتبتي','calculators':'الحاسبات',
+    'clearance':'التصريح الطبي','clients':'عملائي','specialists':'المتخصصين','providers':'المزوّدون',
+    'suppitem':'تفاصيل المكمل','physio-mod':'وحدة التأهيل','rehab-tpl':'قالب تأهيل','rehab-area':'منطقة الإصابة',
+    'team-pick':'اختيار فريق','team-edit':'تعديل فريق','trial':'الفترة التجريبية','verify':'تأكيد الإيميل',
+    'offerform':'نموذج العرض','bookingdetail':'تفاصيل الحجز','bookings-coach':'حجوزاتي (مدرب)',
+    'classes-coach':'الكلاسات (مدرب)','class-detail':'تفاصيل الكلاس','soc-team':'فريقي','soc-chat':'الشات',
+    'soc-thread':'محادثة','soc-newchat':'محادثة جديدة','soc-friends':'الأصدقاء والقصص','soc-story':'القصص',
+    'soc-story-new':'قصة جديدة','soc-challenges':'المسابقات','soc-notif':'الإشعارات','soc-complaints':'شكاواي',
+    'soc-consult':'الاستشارة','soc-squads':'فرق التمرين','soc-points':'متجر النقاط'
+  };
+  function labelOf(k) {
+    var sc = reg()[k];
+    return (sc && sc.ar) || LABELS[k] || (sc && sc.en) || k;
+  }
+  var AR_D = ['\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669'];
+  function arNum(n) { return String(n).replace(/[0-9]/g, function (d) { return AR_D[+d]; }); }
+  function hubHTML() {
+    var r = reg(), used = {}, out = '', total = 0;
+    GROUPS.forEach(function (g) {
+      var rows = '';
+      g.k.forEach(function (k) {
+        if (used[k] || !r[k]) return;
+        used[k] = 1; total++;
+        rows += '<button type="button" class="all-row" data-all-go="' + k + '">' +
+          '<span class="all-n">' + labelOf(k) + '</span><code>' + k + '</code>' + CHEV + '</button>';
+      });
+      if (rows) out += '<section class="all-g"><div class="all-gh">' + g.t +
+        '<i></i><b>' + arNum(g.k.filter(function (k) { return !!r[k]; }).length) + '</b></div>' +
+        '<div class="all-list">' + rows + '</div></section>';
+    });
+    var rest = Object.keys(r).filter(function (k) { return !used[k]; }).sort();
+    if (rest.length) {
+      out += '<section class="all-g"><div class="all-gh">شاشات تانية<i></i><b>' + arNum(rest.length) + '</b></div><div class="all-list">' +
+        rest.map(function (k) {
+          return '<button type="button" class="all-row" data-all-go="' + k + '">' +
+            '<span class="all-n">' + labelOf(k) + '</span><code>' + k + '</code>' + CHEV + '</button>';
+        }).join('') + '</div></section>';
+    }
+    return '<div class="all-hd"><div class="all-t">كل الشاشات</div>' +
+      '<div class="all-s">' + arNum(total + rest.length) + ' شاشة مفتوحة على المعاينة — اضغط على أي واحدة. ' +
+      'الشاشات اللي محتاجة حساب أو بيانات بتظهر فاضية وبتقول كده.</div></div>' + out;
+  }
+
+  /* شاشة الدليل نفسها مسجّلة في نفس سجل الشاشات */
+  reg()['all-screens'] = {
+    ar: 'كل الشاشات', en: 'All screens',
+    render: hubHTML,
+    onMount: function (root) {
+      root.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-all-go]') : null;
+        if (!b) return;
+        e.preventDefault();
+        var k = b.getAttribute('data-all-go');
+        try { history.pushState({ s: k }, '', '?s=' + encodeURIComponent(k)); } catch (eH) {}
+        window.AdamV6.go(k);
+      });
+    }
+  };
+
+  /* شاشات الإدارة: الموديول بيرسم طبقة فوق التطبيق وبيتحقق من الحساب الأول،
+     فالزائر بيشوف رسالة إنه لازم يسجّل الدخول. عشان كده بنرسم في جسم v6
+     لوحة واضحة بتقول كده، وفيها زرار يجرّب يفتح لوحة الإدارة الحقيقية. */
+  var ADM_TITLES = {
+    'adm-admin': 'لوحة التحكم', 'adm-exercises': 'مكتبة التمارين', 'adm-foods': 'مكتبة الأكل',
+    'adm-sports': 'الرياضات', 'adm-supplements': 'المكملات', 'adm-tasks': 'المهام',
+    'adm-team': 'فريق العمل', 'adm-plan': 'الخطط'
+  };
+  Object.keys(ADM_TITLES).forEach(function (k) {
+    reg()[k] = {
+      ar: ADM_TITLES[k], en: k,
+      render: function () {
+        return '<div style="padding:26px 4px">' +
+          '<div style="font-size:20px;font-weight:700;margin-bottom:8px">' + ADM_TITLES[k] + '</div>' +
+          '<div style="font-size:13.5px;color:var(--v6-mut);line-height:1.9;margin-bottom:16px">' +
+          'شاشة إدارة: بتفتح بحساب المالك أو فريق الإدارة بس. إحنا فاتحين الصفحة كزائر من غير تسجيل دخول، ' +
+          'فمفيش بيانات هتظهر هنا.</div>' +
+          '<button type="button" data-adm-open="' + k + '" style="padding:11px 18px;border-radius:12px;' +
+          'border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font:inherit;font-weight:600;' +
+          'font-size:13.5px;cursor:pointer">جرّب تفتح لوحة الإدارة</button></div>';
+      },
+      onMount: function (root) {
+        var b = root.querySelector('[data-adm-open]');
+        if (!b) return;
+        b.addEventListener('click', function () {
+          try {
+            window.AdamAdminV6.open(k === 'adm-admin' ? 'admin' : k.replace(/^adm-/, ''));
+          } catch (e) {}
+        });
+      }
+    };
+  });
+
+  var q = new URLSearchParams(location.search);
+  var screen = q.get('s') || 'all-screens';
+  var data = { lang: q.get('lang') || 'ar', sex: q.get('sex') || 'm' };
+  var nav = q.get('nav') || (screen === 'all-screens' ? 'today' : 'today');
+
+  function boot() {
+    window.AdamV6.mount(document.getElementById('app'), { screen: 'home', nav: nav, status: true, data: data });
+    if (screen && screen !== 'home') window.AdamV6.go(screen);
+    hideLegacyHost();
+    setTimeout(hideLegacyHost, 1200);
+  }
+  function hideLegacyHost() {
+    var m = document.getElementById('adam-v6-mount');
+    if (m && !m.children.length) m.hidden = true;
+  }
+  /* الموديولات اللي ES module بتتسجّل بعد التحميل — بنستنى DOMContentLoaded
+     عشان الدليل يشوف كل الشاشات من أول رسم. */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  window.addEventListener('popstate', function (e) {
+    var s = (e.state && e.state.s) || new URLSearchParams(location.search).get('s') || 'all-screens';
+    window.AdamV6.go(s);
+  });
+})();
+</script>
+</body>
+</html>
