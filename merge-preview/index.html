@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <base href="https://adamxfit.com/">
-<script type="importmap">{"imports": {"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-app.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-auth.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-firestore.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-messaging.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/": "https://adamxfit.com/", "https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js"}}</script>
+<script type="importmap">{"imports": {"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-app.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-auth.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-firestore.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js": "https://dradamcoach.github.io/adam-preview/merge-preview/mock/firebase-messaging.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/": "https://adamxfit.com/", "https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-health-sync.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-health-sync.js", "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-musclemap.js": "https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-musclemap.js"}}</script>
 <script src="https://dradamcoach.github.io/adam-preview/merge-preview/mock/preview-seed.js"></script>
 
   <meta charset="UTF-8">
@@ -44,12 +44,12 @@
   <link rel="stylesheet" href="adam-auth.css?v=5">
   <link rel="stylesheet" href="adam-responsive.css?v=2">
   <link rel="stylesheet" href="adam-fit.css?v=2">
-  <link rel="stylesheet" href="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.css?v=1&pv=1797689880">
+  <link rel="stylesheet" href="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.css?v=2&pv=1797693281">
   <link rel="stylesheet" href="adam-ios-app.css?v=2">
   <!-- تسريع التحميل: بنطلب ملفات التطبيق كلها مع بعض بدل ما تتحمل ورا بعض -->
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="modulepreload" href="https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js?v=98&pv=1797689880">
+  <link rel="modulepreload" href="https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js?v=99&pv=1797693281">
   <link rel="modulepreload" href="library/exercise-levels.js">
   <link rel="modulepreload" href="library/db-names-ar.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
@@ -2076,10 +2076,19 @@
     <div class="lib-toggles">
       <button type="button" class="chip small" id="lib-media-only"><span data-t="lib_media_only">بصورة فقط</span></button>
       <button type="button" class="chip small hidden" id="lib-safe-only"><span data-t="lib_safe_only">مناسب للعميل</span></button>
+      <button type="button" class="chip small" id="lib-map-btn"><span data-t="mm_btn">خريطة العضلات</span></button>
       <button type="button" class="link" id="lib-credits-btn" data-t="lib_credits_link">حقوق الصور</button>
       <button type="button" class="link" id="lib-anatomy-btn" data-t="anat3d_title">التشريح ثلاثي الأبعاد</button>
       <button type="button" class="link" data-adam-open="biomech" data-t="biomech_btn">ميكانيكا الحركة</button>
       <button type="button" class="link" id="lib-biomech-btn" data-t="biomech_title">مكتبة البيوميكانيك</button>
+    </div>
+    <div class="mm-panel hidden" id="mm-panel">
+      <div class="mm-ctrl">
+        <div class="mm-seg"><button type="button" data-mm-sex="male" data-t="mm_male">رجل</button><button type="button" data-mm-sex="female" data-t="mm_female">امرأة</button></div>
+        <div class="mm-seg"><button type="button" data-mm-view="front" data-t="mm_front">من الأمام</button><button type="button" data-mm-view="back" data-t="mm_back">من الخلف</button></div>
+      </div>
+      <div class="mm-svg-wrap" id="mm-svg"></div>
+      <div class="mm-info" id="mm-info"></div>
     </div>
     <p class="message" id="lib-message"></p>
     <div class="grid" id="lib-grid"></div>
@@ -2498,6 +2507,8 @@
     <h2 data-t="progress_title">المتابعة والتقدم</h2>
     <p class="or hidden" id="progress-for-client"></p>
 
+    <div class="pg-sum" id="progress-summary"></div>
+
     <div class="tabs calc-tabs" id="progress-tabs">
       <button type="button" class="tab active" id="pgtab-inbody" data-t="pgtab_inbody">InBody</button>
       <button type="button" class="tab" id="pgtab-checkins" data-t="pgtab_checkins">تقارير المتابعة</button>
@@ -2893,8 +2904,9 @@
     </div>
   </div>
 
-  <script src="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js?v=1&pv=1797689880" defer></script>
-  <script type="module" src="https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js?v=98&pv=1797689880"></script>
+  <script src="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-home-look.js?v=2&pv=1797693281" defer></script>
+  <script src="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-musclemap.js?v=1&pv=1797693281" defer></script>
+  <script type="module" src="https://dradamcoach.github.io/adam-preview/merge-preview/x/app.js?v=99&pv=1797693281"></script>
   <script src="adam-fit.js?v=1" defer></script>
   <script type="module" src="account-type.js?v=5"></script>
   <script src="adam-features.js"></script>
@@ -2909,7 +2921,7 @@
   <script src="library/lib-lazy-images.js"></script>
   <script src="adam-home.js?v=26"></script>
   <script src="squad-pro.js?v=3" defer></script>
-  <script src="adam-health-sync.js?v=2" defer></script>
+  <script src="https://dradamcoach.github.io/adam-preview/merge-preview/x/adam-health-sync.js?v=3&pv=1797693281" defer></script>
   <script type="module" src="adam-scan.js?v=6"></script>
   <script type="module" src="adam-gympass.js?v=1"></script>
   <!-- شاشة البداية (من v6): بتغطي الشاشة لحد ما نعرف حالة تسجيل الدخول، عشان المسجّل

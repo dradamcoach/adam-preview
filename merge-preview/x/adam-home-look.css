@@ -50,3 +50,76 @@
 .state-art.has-char-art, .empty-art.has-char-art { width: 100%; border-radius: 0; display: flex; justify-content: center; align-items: flex-end; height: auto; min-height: 0; background: none; }
 img.adam-char-art { display: block; width: auto; height: 150px; max-width: 70%; object-fit: contain; margin: 0 auto 6px; border-radius: 22px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.6)); }
 .state-rest img.adam-char-art, .empty-art img.adam-char-art { height: 120px; }
+
+/* رسمة ADAM فوق جملة «فاضي» (مكتبتي، تقارير المتابعة، الجلسات، بيانات الساعة) */
+.has-adam-empty { text-align: center; }
+img.adam-empty-img { display: block; height: 110px; width: auto; max-width: 60%; object-fit: contain; margin: 4px auto 10px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+
+/* ===== ملخص «تقدّمي» فوق شاشة المتابعة (v6 progress2) ===== */
+.pg-sum { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 14px; margin: 10px 0 14px; }
+.pg-sum:empty { display: none; }
+.pg-sum-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pg-sum-head h3 { margin: 0; font-size: 1.05rem; }
+.pg-sum-chips { display: flex; gap: 6px; }
+.pg-chip { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; cursor: pointer; width: auto; margin: 0; }
+.pg-chip.on { background: #22c55e; border-color: #22c55e; color: #04130a; font-weight: 700; }
+.pg-sum-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.pg-sum-stats > div { background: rgba(0,0,0,.25); border-radius: 12px; padding: 10px 6px; text-align: center; }
+.pg-sum-stats b { display: block; font-size: 1.05rem; color: #4ade80; direction: ltr; }
+.pg-sum-stats span { font-size: .78rem; opacity: .75; }
+.pg-sum-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 6px 2px 0; }
+.pg-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+.pg-bar i { display: block; width: 100%; max-width: 30px; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 0 12px rgba(34,197,94,.35); }
+.pg-bar.zero i { background: rgba(255,255,255,.12); box-shadow: none; }
+.pg-bar span { font-size: .7rem; opacity: .7; }
+.pg-sum-cap { margin: 6px 0 0; font-size: .75rem; opacity: .65; text-align: center; }
+.pg-sum-best { display: flex; align-items: center; gap: 10px; margin-top: 12px; background: rgba(250,204,21,.07); border: 1px solid rgba(250,204,21,.18); border-radius: 14px; padding: 8px 10px; }
+.pg-sum-best img { width: 46px; height: 46px; object-fit: contain; }
+.pg-sum-best span { display: block; font-size: .78rem; opacity: .75; }
+.pg-sum-best b { font-size: .95rem; }
+.pg-sum-sub { margin: 14px 0 6px; font-size: .85rem; opacity: .8; }
+.pg-mu { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 42px; align-items: center; gap: 8px; margin: 5px 0; font-size: .85rem; }
+.pg-mu-track { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pg-mu-track i { display: block; height: 100%; border-radius: 6px; background: #22c55e; }
+.pg-mu b { text-align: end; font-size: .8rem; direction: ltr; }
+
+/* ===== «خلّصت» بعد التمرين (v6 done) ===== */
+.wd-sheet { position: fixed; inset: 0; z-index: 9600; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.wd-card { width: 100%; max-width: 440px; background: #0f1512; border: 1px solid rgba(34,197,94,.3); border-radius: 22px; padding: 18px 16px 16px; text-align: center; box-shadow: 0 -10px 40px rgba(0,0,0,.5); max-height: calc(100vh - 32px); overflow-y: auto; }
+.wd-art { height: 120px; width: auto; display: block; margin: 0 auto 6px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.4)); }
+.wd-card h3 { margin: 4px 0 0; }
+.wd-vol { margin: 4px 0; font-weight: 700; }
+.wd-why { margin: 0 0 12px; }
+.wd-actions { display: flex; gap: 8px; }
+.wd-actions button { flex: 1; margin: 0; }
+@media (min-width: 700px) { .wd-sheet { align-items: center; } }
+
+/* ===== خريطة العضلات في المكتبة (v6، بألوان ADAM الأخضر) ===== */
+.mm-panel { margin: 8px 0 12px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.mm-ctrl { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 8px; }
+.mm-panel .mm-seg { display: inline-flex; border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); margin: 0; }
+.mm-panel .mm-seg button { width: auto; margin: 0; padding: 6px 14px; background: transparent !important; border: 0; border-radius: 0; font-size: 13px; color: inherit; box-shadow: none !important; }
+.mm-panel .mm-seg button.active { background: #22c55e !important; color: #04130a; font-weight: 700; }
+.mm-svg-wrap { max-width: 260px; margin: 0 auto; }
+.mm-stack { position: relative; border-radius: 12px; overflow: hidden; background: #0b0d0b; aspect-ratio: 896/1200; }
+.mm-stack .mm-photo-base { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.mm-svg-wrap .mm-stack svg.mm-photo { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; }
+.mm-svg.mm-photo .adm-r, .mm-svg.mm-photo .adm-r :is(path,polygon,polyline,rect,ellipse,circle) { fill: transparent; fill-opacity: 1; stroke: none; cursor: pointer; pointer-events: all; transition: fill .15s; }
+.mm-svg.mm-photo .adm-r:hover, .mm-svg.mm-photo .adm-r:hover :is(path,polygon,polyline,rect,ellipse,circle) { fill: rgba(74,222,128,.3); }
+.mm-svg.mm-photo .adm-r.on, .mm-svg.mm-photo .adm-r.on :is(path,polygon,polyline,rect,ellipse,circle) { fill: rgba(34,197,94,.65); }
+.mm-svg.mm-photo .adm-r:focus { outline: none; }
+.mm-svg.mm-photo .adm-r:focus-visible, .mm-svg.mm-photo .adm-r:focus-visible :is(path,polygon,polyline,rect,ellipse,circle) { stroke: #4ade80; stroke-width: 3; }
+.mm-info { text-align: center; margin-top: 8px; font-size: 13px; opacity: .9; min-height: 20px; }
+.mm-name { font-size: 17px; font-weight: 700; color: #4ade80; }
+.mm-med { font-size: 11px; opacity: .65; margin-top: 2px; }
+.mm-info .mm-clear { display: block; width: auto; margin: 6px auto 0 !important; font-size: 12px; }
+.ex-card.mm-sec { opacity: .9; position: relative; }
+.ex-card.mm-sec::before { content: attr(data-mm); position: absolute; top: 6px; inset-inline-start: 6px; z-index: 2; font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(11,13,11,.8); color: #4ade80; }
+
+/* ===== سطر حالة العميل في قائمة المدرب (v6 «عملائي») ===== */
+.client-status.cc-st-ok, .client-status.cc-st-warn, .client-status.cc-st-late, .client-status.cc-st-none { display: inline-flex; align-items: center; gap: 6px; }
+.client-status.cc-st-ok::before, .client-status.cc-st-warn::before, .client-status.cc-st-late::before, .client-status.cc-st-none::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.client-status.cc-st-ok { color: #4ade80; } .client-status.cc-st-ok::before { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.client-status.cc-st-warn { color: #fbbf24; } .client-status.cc-st-warn::before { background: #f59e0b; }
+.client-status.cc-st-late { color: #f87171; } .client-status.cc-st-late::before { background: #ef4444; }
+.client-status.cc-st-none { opacity: .6; } .client-status.cc-st-none::before { background: rgba(255,255,255,.35); }
