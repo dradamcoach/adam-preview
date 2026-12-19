@@ -45,3 +45,4 @@
 .hv-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 6px 0 2px; }
 .hv-empty img { width: 92px; height: 92px; object-fit: contain; opacity: .95; filter: drop-shadow(0 8px 16px rgba(0,0,0,.55)); }
 .hv-empty-sm img { width: 64px; height: 64px; }
+.hv-av img.hv-av-f { object-position: 50% 0; transform: scale(2.4); transform-origin: 50% 4%; }

@@ -56,12 +56,12 @@
       var im = el('img'); im.src = ctx.photo; im.alt = '';
       im.onerror = function () { av.textContent = first.charAt(0); };
       av.appendChild(im);
-    } else if (!ctx.female) {
-      var im2 = el('img'); im2.src = 'assets/v6/adam-avatar.jpg'; im2.alt = ''; im2.loading = 'lazy';
+    } else {
+      /* من غير صورة: شخصية ADAM (راجل أو ست) بدل دايرة فاضية */
+      var im2 = el('img', ctx.female ? 'hv-av-f' : ''); im2.alt = ''; im2.loading = 'lazy';
+      im2.src = ctx.female ? 'assets/v6/char-f-card.jpg' : 'assets/v6/adam-avatar.jpg';
       im2.onerror = function () { av.textContent = first.charAt(0); };
       av.appendChild(im2);
-    } else {
-      av.textContent = first.charAt(0);
     }
     av.addEventListener('click', function () { var b = document.getElementById('open-client-profile-btn'); if (b) b.click(); });
     var txt = el('div', 'hv-txt');
