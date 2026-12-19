@@ -31,9 +31,9 @@
 .am-chip b{display:block;font-size:13px}
 .am-chip span{font-size:9.5px;color:rgba(243,245,244,.6)}
 .am-tbl{width:100%;border-collapse:collapse;font-size:11px}
-.am-tbl th{color:rgba(243,245,244,.55);font-weight:400;text-align:start;padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
+.am-tbl th{color:rgba(243,245,244,.55);font-weight:400;text-align:right;padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
 .am-tbl td{padding:5px 3px;border-bottom:1px solid rgba(255,255,255,.05)}
-.am-list{margin:0;text-align:start;padding-inline-start:16px;font-size:11.5px;line-height:1.9;color:#D7E2D9}
+.am-list{margin:0;padding-inline-start:16px;font-size:11.5px;line-height:1.9;color:#D7E2D9}
 .am-note p{margin:0;font-size:11.5px;line-height:1.8;color:rgba(243,245,244,.72)}
 /* الشريط والمداخل */
 .am-strip-wrap,.am-tile-wrap{margin:12px 0}
