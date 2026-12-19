@@ -23,7 +23,7 @@
     { key: 'build', build: true, img: 'chest', pos: 'center 35%' },
     { key: 'classes', mode: 'classes', dup: 'classes', img: 'sp:crossfit', pos: 'center 40%' },
     { key: 'medlib', btn: 'open-medlib-btn', dup: 'medlib', img: 'abdominals', pos: 'center 40%' },
-    { key: 'calc', btn: 'open-calc-btn', dup: 'calc', img: 'quadriceps', pos: 'center 30%' },
+    { key: 'calc', btn: 'open-calc-btn', dup: 'calc', img: 'sp:weightlifting', pos: 'center 40%' },
     { key: 'team', btn: 'view-team-btn', dup: 'team', img: 'char:team', pos: 'center 30%' }
   ];
   /* الشاشات الفاضية: العنصر اللي فيه الكلام ← رسمة آدم */
