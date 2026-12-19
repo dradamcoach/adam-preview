@@ -35463,7 +35463,7 @@ function renderProgressSummary() {
   h.textContent = (clientEmail && progressTargetEmail === clientEmail) ? sqL('تقدّمي', 'My progress') : sqL('تقدّم العميل', 'Client progress');
   const chips = document.createElement('div');
   chips.className = 'pg-sum-chips';
-  [[7, sqL('أسبوع', 'Week')], [30, sqL('شهر', 'Month')], [90, sqL('3 شهور', '3 months')]].forEach(function (c) {
+  [[7, sqL('أسبوع', 'Week')], [28, sqL('شهر', 'Month')], [84, sqL('3 شهور', '3 months')]].forEach(function (c) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pg-chip' + (progressSpan === c[0] ? ' on' : '');
@@ -35508,7 +35508,7 @@ function renderProgressSummary() {
   box.appendChild(stats);
 
   /* رسم حجم الشغل: يومي للأسبوع، أسبوعي للشهر و3 شهور */
-  const daily = sessWeekVolume(progressSessions, todayStamp, progressSpan === 7 ? 7 : (progressSpan === 30 ? 28 : 84));
+  const daily = sessWeekVolume(progressSessions, todayStamp, progressSpan);
   let bars = [];
   if (progressSpan === 7) {
     const dn = lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
@@ -35516,7 +35516,8 @@ function renderProgressSummary() {
   } else {
     for (let i = 0; i < daily.length; i += 7) {
       const wk = daily.slice(i, i + 7).reduce(function (a, d) { return a + d.vol; }, 0);
-      bars.push({ v: wk, l: String(i / 7 + 1) });
+      const d0 = new Date(daily[i].date + 'T12:00:00');
+      bars.push({ v: wk, l: d0.getDate() + '/' + (d0.getMonth() + 1) });
     }
   }
   const max = bars.reduce(function (m, b) { return Math.max(m, b.v); }, 0) || 1;
@@ -35537,7 +35538,7 @@ function renderProgressSummary() {
   });
   const cap = document.createElement('p');
   cap.className = 'pg-sum-cap';
-  cap.textContent = progressSpan === 7 ? sqL('حجم الشغل كل يوم (كجم)', 'Volume per day (kg)') : sqL('حجم الشغل كل أسبوع (كجم)', 'Volume per week (kg)');
+  cap.textContent = progressSpan === 7 ? sqL('حجم الشغل كل يوم (كجم)', 'Volume per day (kg)') : sqL('حجم الشغل كل أسبوع (كجم)، بتاريخ بداية الأسبوع', 'Volume per week (kg), by week start date');
   box.append(chart, cap);
 
   /* أحسن رفعة */
