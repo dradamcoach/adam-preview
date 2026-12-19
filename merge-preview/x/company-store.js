@@ -181,7 +181,16 @@ function mountNut() {
 function h2(icon, text) {
   return '<h2 class="ci-h2 cs-h2"><img class="cs-h2-ico" src="adam-icons/' + icon + '.webp" alt="" aria-hidden="true">' + esc(text) + '</h2>';
 }
-function secMsg(key) { return st.secMsg[key] ? '<p class="at-msg" aria-live="polite">' + esc(st.secMsg[key]) + '</p>' : ''; }
+function secMsg(key) { const m = st.secMsg[key]; return m ? '<p class="at-msg' + (m === T('saved') ? ' cs-ok' : '') + '" aria-live="polite">' + esc(m) + '</p>' : ''; }
+/* رسالة قسم واحد فقط في كل مرة حتى لا تبقى «تم الحفظ» تحت قسم آخر */
+function setMsg(key, text) { st.secMsg = {}; st.secMsg[key] = text; }
+function monthsLabel(n) {
+  if (lang() === 'en') return n + (n === 1 ? ' month' : ' months');
+  if (n === 1) return 'شهر واحد';
+  if (n === 2) return 'شهران';
+  if (n <= 10) return n + ' أشهر';
+  return n + ' شهرًا';
+}
 function branchName(id) {
   if (!id) return T('ph_all');
   const b = st.branches.filter(function (x) { return x.id === id; })[0];
@@ -253,7 +262,7 @@ function branchesSection() {
 function plansSection() {
   const list = st.plans.length ? '<div class="cs-list">' + st.plans.map(function (p) {
     const on = p.active !== false;
-    const meta = [p.months ? p.months + ' ' + T('months') : '', branchName(p.branchId), on ? T('shown') : T('hidden_lbl')].filter(Boolean).join(' · ');
+    const meta = [p.months ? monthsLabel(p.months) : '', branchName(p.branchId), on ? T('shown') : T('hidden_lbl')].filter(Boolean).join(' · ');
     return '<div class="cs-item"><div class="cs-item-text"><b>' + esc(p.name) + '<span class="cs-price"> · ' + esc(Number(p.price) || 0) + ' ' + esc(T('egp')) + '</span></b><small>' + esc(meta) + '</small>' + (p.perks ? '<small>' + esc(p.perks) + '</small>' : '') + '</div>' +
       rowActs('companyPlans', p.id, '<button type="button" class="ci-opt" data-cs-act="togglex" data-coll="companyPlans" data-id="' + esc(p.id) + '">' + esc(on ? T('hide') : T('show')) + '</button>') + '</div>';
   }).join('') + '</div>' : '<p class="at-sub">' + esc(T('pl_none')) + '</p>';
@@ -405,8 +414,8 @@ async function saveLink() {
 function newId(prefix) { return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
 function denied(e) { return !!(e && (e.code === 'permission-denied' || /permission/i.test(String(e.message || '')))); }
 function fail(key, e) {
-  if (denied(e)) { st.notActive = true; st.secMsg[key] = T('not_active'); }
-  else st.secMsg[key] = T('failed');
+  if (denied(e)) { st.notActive = true; setMsg(key, T('not_active')); }
+  else setMsg(key, T('failed'));
 }
 
 async function loadPlace() {
@@ -436,7 +445,7 @@ async function saveInfo() {
   try {
     await updateDoc(doc(db(), 'companies', me), data);
     Object.assign(st.company, data);
-    st.secMsg.info = T('saved');
+    setMsg('info', T('saved'));
   } catch (e) { fail('info', e); }
   render();
 }
@@ -445,8 +454,8 @@ async function addBranch() {
   readForm();
   const f = st.form;
   const name = (f.b_name || '').trim();
-  if (!name) { st.secMsg.branch = T('need_branch'); render(); return; }
-  if ((f.b_map || '').trim() && !safeHttps(f.b_map)) { st.secMsg.branch = T('bad_url'); render(); return; }
+  if (!name) { setMsg('branch', T('need_branch')); render(); return; }
+  if ((f.b_map || '').trim() && !safeHttps(f.b_map)) { setMsg('branch', T('bad_url')); render(); return; }
   const pts = Math.round(Number(f.b_points) || 0);
   const data = {
     companyEmail: me,
@@ -468,7 +477,7 @@ async function addBranch() {
     await setDoc(doc(db(), 'companyBranches', id), data);
     st.branches.push(Object.assign({ id: id }, data));
     ['b_name', 'b_address', 'b_area', 'b_hours', 'b_phone', 'b_map', 'b_points'].forEach(function (k) { delete st.form[k]; });
-    st.secMsg.branch = T('saved');
+    setMsg('branch', T('saved'));
   } catch (e) { fail('branch', e); }
   render();
 }
@@ -512,11 +521,11 @@ function compressImage(file) {
 async function addPhoto(file) {
   readForm();
   const branchId = st.form.ph_branch || '';
-  if (!file || !/^image\//.test(file.type || '')) { st.secMsg.photo = T('ph_bad'); render(); return; }
-  if (st.photos.filter(function (x) { return (x.branchId || '') === branchId; }).length >= MAX_PHOTOS) { st.secMsg.photo = T('ph_full'); render(); return; }
-  st.secMsg.photo = T('ph_preparing'); render();
+  if (!file || !/^image\//.test(file.type || '')) { setMsg('photo', T('ph_bad')); render(); return; }
+  if (st.photos.filter(function (x) { return (x.branchId || '') === branchId; }).length >= MAX_PHOTOS) { setMsg('photo', T('ph_full')); render(); return; }
+  setMsg('photo', T('ph_preparing')); render();
   let data = '';
-  try { data = await compressImage(file); } catch (e) { st.secMsg.photo = T('ph_bad'); render(); return; }
+  try { data = await compressImage(file); } catch (e) { setMsg('photo', T('ph_bad')); render(); return; }
   const rec = {
     companyEmail: me,
     branchId: branchId,
@@ -530,7 +539,7 @@ async function addPhoto(file) {
     await setDoc(doc(db(), 'companyPhotos', id), rec);
     st.photos.push(Object.assign({ id: id }, rec));
     delete st.form.ph_caption;
-    st.secMsg.photo = T('saved');
+    setMsg('photo', T('saved'));
   } catch (e) { fail('photo', e); }
   render();
 }
@@ -540,7 +549,7 @@ async function addPlan() {
   const f = st.form;
   const name = (f.p_name || '').trim();
   const price = Number(f.p_price);
-  if (!name || !(price > 0)) { st.secMsg.plan = T('need_plan'); render(); return; }
+  if (!name || !(price > 0)) { setMsg('plan', T('need_plan')); render(); return; }
   const data = {
     companyEmail: me,
     branchId: f.p_branch || '',
@@ -558,7 +567,7 @@ async function addPlan() {
     await setDoc(doc(db(), 'companyPlans', id), data);
     st.plans.push(Object.assign({ id: id }, data));
     ['p_name', 'p_price', 'p_months', 'p_perks'].forEach(function (k) { delete st.form[k]; });
-    st.secMsg.plan = T('saved');
+    setMsg('plan', T('saved'));
   } catch (e) { fail('plan', e); }
   render();
 }
@@ -567,7 +576,7 @@ async function addService() {
   readForm();
   const f = st.form;
   const name = (f.s_name || '').trim();
-  if (!name) { st.secMsg.service = T('need_service'); render(); return; }
+  if (!name) { setMsg('service', T('need_service')); render(); return; }
   const price = Number(f.s_price);
   const data = {
     companyEmail: me,
@@ -584,7 +593,7 @@ async function addService() {
     await setDoc(doc(db(), 'companyServices', id), data);
     st.services.push(Object.assign({ id: id }, data));
     ['s_name', 's_desc', 's_price'].forEach(function (k) { delete st.form[k]; });
-    st.secMsg.service = T('saved');
+    setMsg('service', T('saved'));
   } catch (e) { fail('service', e); }
   render();
 }
