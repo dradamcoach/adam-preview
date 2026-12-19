@@ -54,6 +54,7 @@ const TX = {
     lang: 'EN',
     k_gym: 'لوحة الجيم', k_club: 'لوحة النادي الرياضي', k_store: 'لوحة المتجر',
     sub_place: 'أضف صور مكانك وفروعك ومواعيدها، واشتراكاتك وأسعارها، والخدمات التي تقدمها.',
+    sub_store: 'أضف صور متجرك وفروعه ومواعيدها، ومنتجاتك، والخدمات والعروض التي تقدمها.',
     info_h: 'عن المكان', i_about: 'نبذة قصيرة', i_phone: 'رقم الهاتف', i_whatsapp: 'رقم واتساب', save_info: 'حفظ',
     photos_h: 'صور المكان', photos_store_h: 'صور المتجر', ph_add: 'أضف صورة', ph_branch: 'الفرع', ph_all: 'كل الفروع', ph_caption: 'وصف الصورة (اختياري)',
     ph_none: 'لم تُضف صورًا بعد.', ph_full: 'وصلت إلى 8 صور لهذا الفرع، احذف صورة أولًا.', ph_bad: 'تعذّرت قراءة الصورة، جرّب صورة أخرى.', ph_preparing: 'جارٍ تجهيز الصورة…', ph_hint: 'حتى 8 صور لكل فرع.',
@@ -93,6 +94,7 @@ const TX = {
     lang: 'العربية',
     k_gym: 'Gym dashboard', k_club: 'Sports club dashboard', k_store: 'Store dashboard',
     sub_place: 'Add photos of your place, your branches and their hours, your memberships and prices, and the services you offer.',
+    sub_store: 'Add photos of your store, its branches and their hours, your products, and the services and offers you have.',
     info_h: 'About the place', i_about: 'Short description', i_phone: 'Phone number', i_whatsapp: 'WhatsApp number', save_info: 'Save',
     photos_h: 'Photos of the place', photos_store_h: 'Store photos', ph_add: 'Add a photo', ph_branch: 'Branch', ph_all: 'All branches', ph_caption: 'Photo caption (optional)',
     ph_none: 'No photos yet.', ph_full: 'This branch has 8 photos. Delete one first.', ph_bad: 'Could not read this photo. Try another one.', ph_preparing: 'Preparing the photo…', ph_hint: 'Up to 8 photos per branch.',
@@ -342,7 +344,7 @@ function render() {
         '<div class="cs-hero"><img class="cs-hero-ico" src="adam-icons/' + KIND_ICON[k] + '.webp" alt="" aria-hidden="true"><div>' +
           '<span class="at-kicker">' + esc(T('k_' + k)) + '</span>' +
           '<h1 class="at-h1" id="cs-title">' + esc(c.name || '') + '</h1></div></div>' +
-        '<p class="at-sub">' + esc(T('sub_place')) + '</p>' +
+        '<p class="at-sub">' + esc(T(kind() === 'store' ? 'sub_store' : 'sub_place')) + '</p>' +
         (st.notActive ? '<p class="at-msg cs-warn">' + esc(T('not_active')) + '</p>' : '') +
         sections.map(function (x) { return '<section class="cs-sec">' + x + '</section>'; }).join('') +
       '</div>' +
