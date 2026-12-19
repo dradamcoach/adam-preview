@@ -8,7 +8,7 @@ import { NUTRITION_PROGRAMS as BASE_NUTRITION_PROGRAMS } from './nutrition-progr
 import { MODALITIES as BASE_MODALITIES, MODALITY_PROTOCOLS as BASE_MODALITY_PROTOCOLS } from './modalities-library.js';
 import { HEALTH_CONDITIONS, CONDITION_ORDER, PREGNANCY, POSTPARTUM, CYCLE_PHASES, CYCLE_ORDER, CYCLE_RED_FLAGS } from './health-conditions.js?v=3';
 import { intakeBits } from './client-intake.js?v=3';
-import { companyCategoryName, safeHttps } from './company-store.js?v=4';
+import { companyCategoryName, safeHttps } from './company-store.js?v=5';
 import { SUPPLEMENT_LIBRARY as BASE_SUPPLEMENT_LIBRARY, SUPPLEMENT_CATEGORIES, EVIDENCE_GRADES } from './supplement-library.js';
 import { SPORTS, SPORT_GROUPS, SPORT_METRICS, METRIC_FIELDS, SPORT_TEMPLATES as BASE_SPORT_TEMPLATES } from './sports.js';
 import { SPECIALTIES, specialtyName, specialtyIconSvg, MED_CATEGORIES, MED_REVIEW, DEFAULT_RED_FLAGS, SESSION_TYPES, BOOKING_STATUS, specialtyClears } from './providers.js';

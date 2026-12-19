@@ -12,6 +12,8 @@
       s['clients/'+c[0]]={email:c[0],name:c[1],coachEmail:e,onboarded:true,gender:c[4],sport:'football',createdAt:'2026-11-20',lastActiveAt:c[2]==null?'':iso(c[2])};
       if(c[3]!=null) s['progress/'+c[0]]={sessions:[{id:'ss1',date:st(c[3]),vol:3000,sets:9,ex:[],dur:2400}]};
     });
+  } else if(e && P.get('company')){
+    var ck=P.get('company'); s['companies/'+e]={email:e,name:P.get('name')||({gym:'جيم النخبة',club:'نادي الشروق الرياضي',store:'متجر القوة'})[ck]||'شركة تجريبية',kind:ck,active:true,contact:''};
   } else if(e){
     s['clients/'+e]={email:e,name:P.get('name')||'أحمد العناني',onboarded:true,gender:(P.get('g')==='f'?'female':'male'),sport:'football',goal:'muscle',lang:P.get('lang')||'ar',trialStartedAt:null,createdAt:'2026-12-01'};
     if(P.get('full')){

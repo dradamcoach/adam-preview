@@ -1,0 +1,169 @@
+/* شاشة اختيار نوع الحساب — على نمط خطوة «نوع الحساب» في شاشات v6 */
+html.at-open, html.at-open body { overflow: hidden; }
+
+.at-screen {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; justify-content: center; align-items: stretch;
+  background:
+    radial-gradient(900px 420px at 50% -180px, rgba(34, 197, 94, .14) 0%, transparent 70%),
+    #070d18;
+  color: var(--ink, #eef3f9);
+  font-family: 'Cairo', sans-serif;
+  text-align: start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.at-panel {
+  width: 100%; max-width: 520px; min-height: 100%;
+  display: flex; flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.at-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; }
+.at-back, .at-back-space { width: 40px; height: 40px; flex: none; }
+.at-back {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .045); color: var(--ink, #eef3f9); cursor: pointer;
+}
+html[dir="ltr"] .at-back svg { transform: scaleX(-1); }
+.at-back svg, .at-choice-icon svg, .at-done-icon svg { width: 22px; height: 22px; }
+.at-stepno { font-size: 12.5px; color: var(--muted, #8fa3bd); font-weight: 600; }
+.at-lang {
+  min-height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .045);
+  color: var(--brand, #22c55e); font: 700 13px 'Cairo', sans-serif;
+}
+.at-progress { display: flex; gap: 6px; margin: 12px 0 0; }
+.at-progress i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .10); }
+.at-progress i.on { background: var(--brand, #22c55e); }
+
+.at-body { flex: 1; padding: 26px 0 10px; }
+.at-kicker { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--brand, #22c55e); }
+.at-h1 { margin: 8px 0 0; font-size: 27px; line-height: 1.35; font-weight: 700; color: var(--ink, #eef3f9); letter-spacing: normal; text-shadow: none; }
+.at-sub { margin: 9px 0 0; font-size: 14px; line-height: 1.75; color: var(--muted, #8fa3bd); }
+
+.at-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.at-choices.at-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.at-choice {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 64px; padding: 12px 14px; border-radius: 16px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .045);
+  color: var(--ink, #eef3f9); font-family: inherit; text-align: start;
+  transition: border-color .15s, background .15s;
+}
+.at-grid .at-choice { min-height: 58px; padding: 10px 11px; gap: 9px; }
+.at-choice:hover { border-color: rgba(255, 255, 255, .22); }
+.at-choice.on { border-color: var(--brand, #22c55e); background: rgba(34, 197, 94, .10); }
+.at-choice-icon {
+  width: 42px; height: 42px; flex: none; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .06); color: var(--muted, #8fa3bd);
+}
+.at-grid .at-choice-icon { width: 36px; height: 36px; border-radius: 10px; }
+.at-choice.on .at-choice-icon { background: rgba(34, 197, 94, .16); color: var(--brand, #22c55e); }
+.at-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.at-choice-text b { font-size: 16px; font-weight: 700; line-height: 1.4; }
+.at-grid .at-choice-text b { font-size: 14px; }
+.at-choice-text small { font-size: 12.5px; line-height: 1.55; color: var(--muted, #8fa3bd); }
+
+.at-fields { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+.at-field span { display: block; font-size: 13px; font-weight: 600; color: var(--muted, #8fa3bd); margin: 0 4px 6px; }
+.at-input {
+  width: 100%; box-sizing: border-box; min-height: 50px; padding: 12px 14px;
+  border-radius: 14px; border: 1px solid rgba(255, 255, 255, .10);
+  background: rgba(255, 255, 255, .045); color: var(--ink, #eef3f9);
+  font: 400 15px 'Cairo', sans-serif; outline: none; resize: vertical;
+}
+.at-input:focus { border-color: var(--brand, #22c55e); }
+html[dir="rtl"] .at-input[dir="ltr"] { text-align: right; }
+select.at-input { appearance: none; -webkit-appearance: none; cursor: pointer; resize: none; }
+select.at-input option { color: #111; }
+
+.at-done { text-align: center; padding-top: 40px; }
+.at-done-icon {
+  width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(34, 197, 94, .14); color: var(--brand, #22c55e);
+}
+.at-done-icon svg { width: 30px; height: 30px; }
+
+.at-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.at-msg { margin: 0 4px; min-height: 18px; font-size: 13px; color: var(--warn, #fbbf24); }
+.at-msg:empty { min-height: 0; }
+.at-btn {
+  width: 100%; min-height: 54px; border: 0; border-radius: 16px; cursor: pointer;
+  background: linear-gradient(180deg, var(--brand, #22c55e) 0%, var(--brand-dark, #16a34a) 100%);
+  color: #04120a; font: 700 16px 'Cairo', sans-serif;
+}
+.at-btn:disabled { opacity: .4; cursor: default; }
+.at-link {
+  background: none; border: 0; min-height: 42px; cursor: pointer;
+  color: var(--ink, #eef3f9); font: 600 14px 'Cairo', sans-serif;
+}
+.at-link-quiet { color: var(--muted, #8fa3bd); font-weight: 500; font-size: 13px; min-height: 36px; }
+
+/* استبيان العميل بعد التسجيل (client-intake.js) — يعيد استخدام تنسيق الشاشة أعلاه */
+.ci-q { margin-top: 18px; }
+.ci-label { margin: 0 4px 8px; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--ink, #eef3f9); }
+.ci-h2 { margin: 28px 0 0; font-size: 19px; font-weight: 700; color: var(--ink, #eef3f9); }
+.ci-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ci-opt {
+  min-height: 44px; padding: 8px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .045);
+  color: var(--ink, #eef3f9); font: 600 14px 'Cairo', sans-serif;
+}
+.ci-opt.on { border-color: var(--brand, #22c55e); background: rgba(34, 197, 94, .10); color: var(--brand, #22c55e); }
+.ci-privacy { margin: 18px 4px 0; font-size: 12.5px; line-height: 1.7; color: var(--muted, #8fa3bd); }
+.ci-warn { color: var(--warn, #fbbf24); }
+
+/* لوحة الشركة (company-store.js) — تعيد استخدام تنسيق الشاشة أعلاه */
+.cs-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.cs-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .10); background: rgba(255, 255, 255, .035);
+}
+.cs-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cs-item-text b { font-size: 14px; color: var(--ink, #eef3f9); overflow-wrap: anywhere; }
+.cs-item-text small { font-size: 12.5px; color: var(--muted, #8fa3bd); }
+.cs-item-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.cs-nut { flex-basis: 100%; }
+.cs-item-acts .ci-opt { min-height: 38px; padding: 6px 12px; font-size: 13px; }
+.cs-del { color: var(--danger, #f87171); }
+.cs-save-link { margin-top: 10px; }
+.cs-fab {
+  position: fixed; inset-inline-end: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 999;
+  min-height: 44px; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--brand, #22c55e); background: #0b1220; color: var(--brand, #22c55e);
+  font: 700 14px 'Cairo', sans-serif; box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
+/* منتجات الشركات داخل متجر ADAM */
+.store-seller { font-size: 12.5px; color: var(--muted, #8fa3bd); }
+
+/* أغلفة أقسام المتجر (صور ADAM) */
+.store-covers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 12px; }
+.store-cover { position: relative; display: block; padding: 0; margin: 0; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 14px; overflow: hidden; background: #0b1214; cursor: pointer; aspect-ratio: 1 / 1; min-height: 0; }
+.store-cover img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.store-cover span { position: absolute; inset-inline: 0; bottom: 0; padding: 18px 6px 6px; font-size: 12.5px; font-weight: 700; color: #f3f5f4; text-align: center; background: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0)); }
+.store-cover.on { border-color: var(--brand, #22c55e); box-shadow: 0 0 0 2px var(--brand, #22c55e) inset; }
+
+/* ===== لوحة الجيم والنادي والمتجر (company-store.js) ===== */
+.cs-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.cs-hero-ico { width: 64px; height: 64px; object-fit: contain; border-radius: 16px; background: rgba(34, 197, 94, .08); border: 1px solid rgba(34, 197, 94, .3); padding: 4px; flex: none; }
+.cs-sec { border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 18px; padding: 12px 14px 14px; margin-top: 14px; background: rgba(255,255,255,.02); }
+.cs-h2 { display: flex; align-items: center; gap: 10px; margin-top: 0; }
+.cs-h2-ico { width: 40px; height: 40px; object-fit: contain; border-radius: 12px; background: rgba(34, 197, 94, .08); flex: none; }
+.cs-h3 { font-size: 14px; margin: 14px 0 4px; color: var(--muted, #8fa3bd); font-weight: 700; }
+.cs-warn { color: var(--warn, #f5b942); }
+.cs-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.cs-photo { margin: 0; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line, rgba(255,255,255,.08)); }
+.cs-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.cs-photo figcaption { font-size: 11px; padding: 4px 6px; color: var(--muted, #8fa3bd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-photo-del { position: absolute; top: 4px; inset-inline-end: 4px; border: 0; border-radius: 999px; padding: 3px 8px; font-size: 11px; background: rgba(0,0,0,.65); color: #fca5a5; cursor: pointer; }
+.cs-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cs-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; border: 1px solid rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .07); border-radius: 14px; padding: 6px 10px; font-size: 13px; max-width: 100%; }
+.cs-chip small { flex-basis: 100%; color: var(--muted, #8fa3bd); font-size: 11.5px; }
+.cs-chip-del { border: 0; background: none; color: var(--danger, #f87171); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.cs-ios-note { display: none; }
+.cs-panel .at-hint { font-size: 12px; color: var(--muted, #8fa3bd); margin: 6px 0 0; }
