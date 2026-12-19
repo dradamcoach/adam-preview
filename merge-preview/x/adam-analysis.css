@@ -141,3 +141,4 @@ body .am-tile-row.am-compact .am-ico{width:22px;height:22px}
 body .am-tile-row.am-compact .am-tx b{font-size:12.5px;line-height:1.3}
 body .am-tile-row.am-compact .am-tx small{font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body .am-tile-row.am-compact .am-go{padding:4px 11px;font-size:11px}
+#adam-v2 > .am-tile-wrap.am-tile-top,#client-home > .am-tile-wrap.am-tile-top{order:1}

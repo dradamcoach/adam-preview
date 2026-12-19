@@ -204,7 +204,7 @@ function amMetrics(frames) {
 function amCss() {
   if (document.getElementById('am-css')) return;
   const l = document.createElement('link');
-  l.id = 'am-css'; l.rel = 'stylesheet'; l.href = 'adam-analysis.css?v=3';
+  l.id = 'am-css'; l.rel = 'stylesheet'; l.href = 'adam-analysis.css?v=4';
   document.head.appendChild(l);
 }
 
