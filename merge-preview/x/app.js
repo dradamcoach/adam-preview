@@ -25073,6 +25073,8 @@ function refreshAll() {
     fillProviderApplySpecialtySelect();
   }
   if (!calculatorsScreen.classList.contains('hidden')) fillCalcSelects();
+  /* الشريط السفلي بيفضل ظاهر فوق شاشة «تقدّمي» كمان، فنعيد كتابته بأي شاشة هو ظاهر عليها */
+  { const ab = document.getElementById('client-appbar'); if (ab && !ab.classList.contains('hidden') && clientScreen.classList.contains('hidden')) { try { renderAppbar(); } catch (e) { /* اختياري */ } } }
   if (!progressScreen.classList.contains('hidden')) {
     fillCheckinSelects();
     /* ملخص «تقدّمي» والقوائم مبنية بنص ثابت وقت الرسم، فنعيد رسمها باللغة الجديدة */
