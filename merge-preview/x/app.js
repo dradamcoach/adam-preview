@@ -723,7 +723,7 @@ const TEXT = {
     ib_add_title: 'تسجيل قياس جديد',
     ib_bodyfat: 'نسبة الدهون %',
     ib_muscle: 'الكتلة العضلية (كجم)',
-    ib_visceral: 'الدهون الحشوية (مستوى)',
+    ib_visceral: 'الدهون الحشوية',
     ib_water: 'نسبة الماء بالجسم %',
     ib_notes: 'ملاحظات (اختياري)',
     ib_save_btn: '+ حفظ القياس',
