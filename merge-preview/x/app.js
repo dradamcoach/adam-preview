@@ -13761,6 +13761,17 @@ function brandCall(fn) {
 /* صور الأيقونات الجديدة (icons/*.webp) للمربعات والكروت بس. الأيقونات الصغيرة
    جوه الزراير والشريط السفلي بتفضل مرسومة عشان بتاخد لون الحالة */
 const UI_ICON_PHOTO = {home:'home-nav',training:'training-nav',nutrition:'nutrition-nav',rehab:'rehab-nav',store:'store-nav',profile:'profile-nav',consult:'consult-nav',activity:'activity-nav',classes:'clients',chat:'chat',injury:'injury',team:'team',medlib:'medical-library',card:'payment-card',calc:'calculator',progress:'progress',water:'water',clients:'clients',shield:'shield-safety',gear:'settings-gear',mail:'mail',chart:'chart',price:'price-tag',box:'package-orders',star:'star',lock:'lock',instagram:'instagram',facebook:'facebook',tiktok:'tiktok',whatsapp:'whatsapp',youtube:'youtube',google:'google',search:'search',friend:'clients',sparkle:'sparkle-advisor',sleep_solid:'sleep-solid-night',sleep_broken:'sleep-broken',sleep_short:'sleep-short',sleep_shifts:'sleep-shifts',drop:'water',glucose:'glucose',pulse:'pulse',heart:'heart',lungs:'lungs',ovary:'ovary',thyroid:'thyroid',kidney:'kidney',liver:'liver',spine:'spine',joint:'joint',bone:'bone',stomach:'stomach',toe:'toe',bolt:'energy-bolt',pregnant:'pregnant',baby:'baby',seedling:'seedling-growth',star:'star',moon:'sleep-solid-night',warning:'warning',pill:'pill-supplements',check:'check',trash:'delete',save:'save',gift:'gift',graduate:'graduate-education',refresh:'sleep-shifts',down:'arrow-down',sunrise:'sunrise',plate:'plate',cup:'cup',flame:'flame',run:'run',yoga:'yoga',meat:'meat-protein',bowl:'bowl',milk:'milk',apple:'nutrition-nav',salad:'salad',nut:'nut',target:'target',trophy:'trophy',phone:'phone',close:'remove-image',ban:'ban-not-allowed',doctor_kit:'doctor-kit',brain:'brain'};
+function piImg(name, cls) {
+  const img = document.createElement('img');
+  img.className = (cls || 'ui-icon') + ' pi-img';
+  img.src = (window.__PI_BASE || '') + 'icons-t/' + name + '.webp';
+  img.alt = ''; img.decoding = 'async';
+  img.setAttribute('aria-hidden', 'true');
+  return img;
+}
+function piTag(name, cls) {
+  return '<img class="' + (cls || 'ui-icon') + ' pi-img" src="' + (window.__PI_BASE || '') + 'icons-t/' + name + '.webp" alt="" aria-hidden="true" decoding="async">';
+}
 /* رسومات شخصية ADAM (adam-icons/*.webp) لمربعات وكروت الرئيسية، ولها الأولوية على icons/ */
 const UI_ADAM_CHAR = {profile:'profile',store:'store',consult:'consult',chat:'chat',activity:'activity',classes:'classes',progress:'progress',team:'team',clients:'team',injury:'injury',medlib:'medlib',calc:'calc',card:'card',training:'training',nutrition:'food',water:'water',rehab:'physio',gear:'gear',chart:'chart',trophy:'trophy',target:'target',run:'run',joint:'joint',pulse:'pulse',salad:'salad',bowl:'bowl'};
 function iconSvg(key, cls) {
@@ -13772,6 +13783,8 @@ function iconSvg(key, cls) {
     img.setAttribute('aria-hidden', 'true');
     return img;
   }
+  /* أيقونات أحمد المصممة (icons-t/ = نفس صور icons/ بخلفية شفافة) مكان الأيقونات الخطية في كل التطبيق */
+  if (UI_ICON_PHOTO[key] || key === 'physio') return piImg(UI_ICON_PHOTO[key] || 'tab-physio', cls || 'ui-icon');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -18571,9 +18584,9 @@ function renderBeads(box, total, doneCount, onChange, big) {
 
 /* إحصائيات الجلسة: عدد التمارين، المجموعات، الوقت المتوقع */
 const SESS_STAT_ICONS = {
-  ex:   '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="3" height="6" rx="1"></rect><rect x="19" y="9" width="3" height="6" rx="1"></rect><line x1="5" y1="12" x2="19" y2="12"></line><rect x="6" y="7" width="2.5" height="10" rx="1"></rect><rect x="15.5" y="7" width="2.5" height="10" rx="1"></rect></svg>',
-  sets: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="14" y2="17"></line></svg>',
-  time: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>'
+  ex:   piTag('training-nav'),
+  sets: piTag('sets-session-stats'),
+  time: piTag('activity-nav')
 };
 
 function renderSessStats(day) {
@@ -27330,8 +27343,8 @@ function renderChoiceDial(ringId, centerId, keys, iconMap, labelFn, currentValue
 const GENDER_KEYS = ['male', 'female'];
 
 const GENDER_ICONS = {
-  male: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6"></circle><line x1="14.5" y1="9.5" x2="20" y2="4"></line><polyline points="14 4 20 4 20 10"></polyline></svg>',
-  female: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"></circle><line x1="12" y1="15" x2="12" y2="21"></line><line x1="9" y1="18" x2="15" y2="18"></line></svg>'
+  male: piTag('male'),
+  female: piTag('female')
 };
 
 function genderName(key) {
@@ -27374,11 +27387,11 @@ function fillGenderSelect() {
 const WORK_NATURE_KEYS = ['desk', 'physical', 'shift', 'student', 'other'];
 
 const WORK_NATURE_ICONS = {
-  desk: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"></rect><path d="M8 7V5.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V7"></path><line x1="3" y1="13" x2="21" y2="13"></line></svg>',
-  physical: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4"></path><path d="M13 7l-7.5 7.5a1.8 1.8 0 0 0 0 2.5v0a1.8 1.8 0 0 0 2.5 0L15.5 9.5"></path><path d="M16.5 4.5l3 3"></path><line x1="4" y1="20" x2="7" y2="17"></line></svg>',
-  shift: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg>',
-  student: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5L12 4l9.5 4.5L12 13z"></path><path d="M6 10.5v4.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4.5"></path></svg>',
-  other: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="18.5" cy="12" r="1.4"></circle></svg>'
+  desk: piTag('briefcase'),
+  physical: piTag('work-nature-physical'),
+  shift: piTag('sleep-shifts'),
+  student: piTag('graduate-education'),
+  other: piTag('more')
 };
 
 function workNatureName(key) {
@@ -27643,11 +27656,11 @@ function calcAge(day, month, year) {
 const ACTIVITY_LEVELS = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
 
 const ACTIVITY_ICONS = {
-  sedentary: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"></path><rect x="3" y="11" width="18" height="6" rx="2"></rect><line x1="5" y1="17" x2="5" y2="20"></line><line x1="19" y1="17" x2="19" y2="20"></line></svg>',
-  light: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="4.5" r="1.8"></circle><path d="M12 7 L9.5 12.5 L12.5 14.5 L11 20"></path><path d="M12.5 14.5 L16 17.5"></path><path d="M9.5 12.5 L6 14.5"></path></svg>',
-  moderate: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="1.8"></circle><path d="M13 7 L8 10 L11 13 L9 20"></path><path d="M11 13 L16 15 L18 12"></path><path d="M8 10 L4 12"></path></svg>',
-  active: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.2" y="9.5" width="3" height="5" rx="1"></rect><rect x="19.8" y="9.5" width="3" height="5" rx="1"></rect><rect x="4.5" y="7.5" width="2.5" height="9" rx="1"></rect><rect x="17" y="7.5" width="2.5" height="9" rx="1"></rect><line x1="7" y1="12" x2="17" y2="12"></line></svg>',
-  very_active: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.2 3-2.6 4.2-2.6 7.8a2.8 2.8 0 0 0 5.6 0c0-.9-.6-1.7-.6-2.6 1.8 1 2.8 2.8 2.8 4.6a4.8 4.8 0 0 1-9.6 0c0-3.8 2.8-5.8 4.4-9.8z"></path></svg>'
+  sedentary: piTag('bed'),
+  light: piTag('walk'),
+  moderate: piTag('run-2'),
+  active: piTag('run'),
+  very_active: piTag('energy-bolt')
 };
 
 function activityName(key) {
@@ -27683,11 +27696,11 @@ function fillActivitySelect() {
 const GOAL_KEYS = ['lose_weight', 'build_muscle', 'general_fitness', 'performance', 'rehab_recovery'];
 
 const GOAL_ICONS = {
-  lose_weight: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6 6 4-4 8 8"></path><path d="M15 16h6v-6"></path></svg>',
-  build_muscle: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-3 1.5-5 4-6"></path><path d="M8 10c0-2.5 2-4.5 4.5-4.5S17 7.5 17 10c0 1-.3 1.9-.9 2.6"></path><circle cx="17.5" cy="13" r="2.3"></circle></svg>',
-  general_fitness: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-8.3C1.4 8.4 2.7 5 6 4.6c2-.3 3.6.8 4.3 2.2.7-1.4 2.3-2.5 4.3-2.2 3.3.4 4.6 3.8 3 7.1C19 15.6 12 20 12 20z"></path></svg>',
-  performance: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z"></path><path d="M5 5H3.2v1.8a3.8 3.8 0 0 0 3.8 3.8"></path><path d="M19 5h1.8v1.8A3.8 3.8 0 0 1 17 10.6"></path><line x1="12" y1="13" x2="12" y2="17"></line><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="17" x2="12" y2="20"></line></svg>',
-  rehab_recovery: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>'
+  lose_weight: piTag('goal-lose-weight'),
+  build_muscle: piTag('arm'),
+  general_fitness: piTag('heart'),
+  performance: piTag('trophy'),
+  rehab_recovery: piTag('goal-rehab-recovery')
 };
 
 function goalName(key) {

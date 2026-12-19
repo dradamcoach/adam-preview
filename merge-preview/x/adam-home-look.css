@@ -131,3 +131,14 @@ img.adam-empty-img { display: block; height: 110px; width: auto; max-width: 60%;
 .card#clients-screen li.client-cell .client-status.cc-st-none { color: #8b9592; }
 .card#clients-screen li.client-cell .client-status.cc-st-none::before { background: rgba(255,255,255,.35); }
 .mm-svg.mm-photo .adm-r { fill-rule: evenodd; }
+
+/* ===== أيقونات أحمد المصممة (icons-t/) مكان الأيقونات الخطية ===== */
+img.pi-img { object-fit: contain; flex: 0 0 auto; display: inline-block; vertical-align: middle; filter: none; }
+/* على الأزرار الخضراء الصورة تبقى غامقة عشان تبان */
+.chat-send-btn img.pi-img,
+button.primary img.pi-img,
+.dial-day.active img.pi-img { filter: brightness(0) saturate(100%) invert(6%) sepia(20%) saturate(900%) hue-rotate(95deg); }
+/* الشريط السفلي: غير المختار أهدى */
+.appbar-btn img.appbar-icon { opacity: .55; transition: opacity .15s; }
+.appbar-btn.on img.appbar-icon { opacity: 1; filter: drop-shadow(0 0 6px rgba(34,197,94,.55)); }
+.tab:not(.active) img.pi-img { opacity: .65; }
