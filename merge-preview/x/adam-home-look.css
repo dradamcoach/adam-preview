@@ -61,11 +61,11 @@ img.adam-empty-img { display: block; height: 110px; width: auto; max-width: 60%;
 .pg-sum-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .pg-sum-head h3 { margin: 0; font-size: 1.05rem; }
 .pg-sum-chips { display: flex; gap: 6px; }
-.pg-chip { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: inherit; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .82rem; cursor: pointer; width: auto; margin: 0; }
-.pg-chip.on { background: #22c55e; border-color: #22c55e; color: #04130a; font-weight: 700; }
+.pg-sum .pg-chip { background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.12) !important; color: inherit !important; border-radius: 999px !important; padding: 5px 12px !important; font-size: .8rem !important; line-height: 1.4; min-height: 0 !important; height: auto !important; width: auto !important; margin: 0 !important; box-shadow: none !important; flex: none; cursor: pointer; white-space: nowrap; font-weight: 600; }
+.pg-sum .pg-chip.on { background: #22c55e !important; border-color: #22c55e !important; color: #04130a !important; font-weight: 700; }
 .pg-sum-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .pg-sum-stats > div { background: rgba(0,0,0,.25); border-radius: 12px; padding: 10px 6px; text-align: center; }
-.pg-sum-stats b { display: block; font-size: 1.05rem; color: #4ade80; direction: ltr; }
+.pg-sum-stats b { display: block; font-size: 1.05rem; color: #4ade80; unicode-bidi: plaintext; }
 .pg-sum-stats span { font-size: .78rem; opacity: .75; }
 .pg-sum-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 6px 2px 0; }
 .pg-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
@@ -81,7 +81,7 @@ img.adam-empty-img { display: block; height: 110px; width: auto; max-width: 60%;
 .pg-mu { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 42px; align-items: center; gap: 8px; margin: 5px 0; font-size: .85rem; }
 .pg-mu-track { height: 8px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
 .pg-mu-track i { display: block; height: 100%; border-radius: 6px; background: #22c55e; }
-.pg-mu b { text-align: end; font-size: .8rem; direction: ltr; }
+.pg-mu b { text-align: end; font-size: .8rem; unicode-bidi: plaintext; }
 
 /* ===== «خلّصت» بعد التمرين (v6 done) ===== */
 .wd-sheet { position: fixed; inset: 0; z-index: 9600; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
