@@ -276,8 +276,8 @@
 
     trainersBlock(r, l, tx);
 
-    /* زرار ملاحظات واحد في الرئيسية: لو رابط «أرسل رأيك» الأصلي موجود تحت، مانكرّرهوش هنا */
-    if (!document.getElementById('feedback-link')) { var fb = el('a', 'av2-fb', tx.fb); fb.href = 'https://docs.google.com/forms/d/e/1FAIpQLSd3stkXiUZxdfU2vY5c3N9uGk5nHiArkjec5mNKBgAu4oYL7w/viewform'; fb.target = '_blank'; fb.rel = 'noopener'; r.appendChild(fb); }
+    var fb = el('a', 'av2-fb', tx.fb); fb.href = 'https://docs.google.com/forms/d/e/1FAIpQLSd3stkXiUZxdfU2vY5c3N9uGk5nHiArkjec5mNKBgAu4oYL7w/viewform'; fb.target = '_blank'; fb.rel = 'noopener';
+    r.appendChild(fb);
   }
 
   /* أيقونة كارت البيوميكانيك: شخص في وضع سكوات مع خط البار */

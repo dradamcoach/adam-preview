@@ -10501,7 +10501,3 @@ body.sheet-open { overflow: hidden; }
 .rp-meta p { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); }
 .card .rp-del, .rp-del { appearance: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
 .card .rp-del:hover { color: var(--danger, #ef4444); border-color: currentColor; }
-
-/* InBody: أربع خانات في سطر واحد بتقصّ أسماءها بالعربي على الموبايل — خانتين في كل سطر */
-#progress-inbody .row.four { flex-wrap: wrap; }
-#progress-inbody .row.four input { flex: 1 1 calc(50% - 6px); }
