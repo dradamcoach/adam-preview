@@ -883,7 +883,10 @@ function amDecorate() {
     search.parentNode.insertBefore(w, search.nextSibling);
   }
   /* 3) تايلة المدرب — أول مرساة ظاهرة فعلاً (مش أول واحدة في الـDOM) */
-  const coach = [document.getElementById('clients-search'), document.getElementById('coach-screen')]
+  /* كارت «عملائي» نفسه وليس خانة البحث: الخانة تختفي عند المتخصص الذي ليس لديه عملاء بعد،
+     فكانت التايلة تختفي بعد تبديل اللغة */
+  const cs = document.getElementById('clients-search');
+  const coach = [cs && (cs.closest('.card') || cs), document.getElementById('coach-screen')]
     .filter(e => e && vis(e))[0];
   if (coach && !document.getElementById('am-tile-coach')) {
     const w = amEl('div', 'am-tile-wrap', amTile('coach')); w.id = 'am-tile-coach'; w.setAttribute('data-lang', lng);
