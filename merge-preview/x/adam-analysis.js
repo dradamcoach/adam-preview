@@ -440,13 +440,13 @@ function amReport(r) {
         <div><span>${amL('تكرارات تم تحليلها', 'Reps analyzed')}</span><b>${rep.length}</b></div>
         <div><span>${amL('تكرارات بمدى كامل', 'Full-range reps')}</span><b>${r.fullStretch}/${rep.length}</b></div>
         <div><span>${amL('متوسط المدى', 'Average range')}</span><b>${amNum(r.romAvg * 100, 0)} ${AM_U.cm()}</b></div>
-        <div><span>${amL('سرعة الطلوع', 'Lifting speed')}</span><b>${amNum(r.vUp, 2)} ${AM_U.ms()}</b></div>
+        <div><span>${amL('سرعة الصعود', 'Lifting speed')}</span><b>${amNum(r.vUp, 2)} ${AM_U.ms()}</b></div>
         <div><span>${amL('سرعة الهبوط', 'Lowering speed')}</span><b>${amNum(r.vDown, 2)} ${AM_U.ms()}</b></div>
         <div><span>${amL('تغيّر السرعة', 'Speed change')}</span><b>${rep.length > 1 ? (drop < 0 ? amL('زادت ', 'up ') : amL('انخفضت ', 'down ')) + amNum(Math.abs(drop), 1) + '%' : '—'}</b></div>
       </div>
     </div>
     <div class="am-card"><div class="am-h">${amL('التكرارات', 'Reps')} <span>${amL('اضغط على التكرار لعرض تفاصيله', 'Tap a rep to see its details')}</span></div><div class="am-chips">${chips}</div></div>
-    <div class="am-card"><div class="am-h">${amL('سرعة الطلوع لكل تكرار', 'Lifting speed per rep')} <span>${AM_U.ms()}</span></div><div class="am-bars">${bars}</div></div>
+    <div class="am-card"><div class="am-h">${amL('سرعة الصعود لكل تكرار', 'Lifting speed per rep')} <span>${AM_U.ms()}</span></div><div class="am-bars">${bars}</div></div>
     <div class="am-card am-note"><div class="am-h">${amL('القراءة', 'Reading')}</div><p>${verdict}</p></div>
     <div class="am-card"><div class="am-h">${amL('حفظ وتصدير', 'Save and export')}</div>
       <div class="am-acts">
@@ -461,7 +461,7 @@ function amReport(r) {
 
   <div class="am-pane" data-am-pane="reps" hidden>
     <div class="am-card"><div class="am-h">${amL('جدول التكرارات', 'Reps table')} <span>${amL('اضغط على الصف لعرض تفاصيله', 'Tap a row to see its details')}</span></div>
-      <table class="am-tbl"><thead><tr><th>${amL('تكرار', 'Rep')}</th><th>${amL('طلوع', 'Up')}</th><th>${amL('هبوط', 'Down')}</th><th>${amL('زمن الطلوع', 'Up time')}</th><th>${amL('المدى (سم)', 'Range (cm)')}</th><th>${amL('الميل عن الأفقي', 'Tilt')}</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="am-tbl"><thead><tr><th>${amL('تكرار', 'Rep')}</th><th>${amL('صعود', 'Up')}</th><th>${amL('هبوط', 'Down')}</th><th>${amL('زمن الصعود', 'Up time')}</th><th>${amL('المدى (سم)', 'Range (cm)')}</th><th>${amL('الميل عن الأفقي', 'Tilt')}</th></tr></thead><tbody>${rows}</tbody></table>
     </div>
     ${rep.length > 1 ? `<div class="am-card"><div class="am-h">${amL('أقوى تكرار وأضعفه', 'Strongest and weakest rep')}</div>
       <div class="am-kv" style="grid-template-columns:1fr">
@@ -493,7 +493,7 @@ function amReport(r) {
         <li>${amL('الخط الأخضر الفاتح هو الهيكل المستخرج من الصورة: 8 مفاصل فقط، من الكتف إلى الحوض.', 'The light green line is the skeleton read from the picture: 8 joints only, from shoulders to hips.')}</li>
         <li>${amL('الأرقام على المفاصل مطابقة لمفتاح الأسماء أسفل الفيديو.', 'The numbers on the joints match the key below the video.')}</li>
         <li>${amL('الرقم المجاور للكوع هو زاوية الكوع في تلك اللحظة، والرقم المجاور للرسغين هو ميل خط الرسغين.', 'The number by the elbow is the elbow angle at that moment; the number by the wrists is the tilt of the wrist line.')}</li>
-        <li>${amL('المرحلة (هبوط أو طلوع) محسوبة من اتجاه حركة الرسغين، لا من الصوت ولا من العدّاد.', 'The phase (down or up) comes from the direction the wrists move, not from sound or a counter.')}</li>
+        <li>${amL('المرحلة (هبوط أو صعود) محسوبة من اتجاه حركة الرسغين، لا من الصوت ولا من العدّاد.', 'The phase (down or up) comes from the direction the wrists move, not from sound or a counter.')}</li>
       </ul></div>
   </div>
 
@@ -529,7 +529,7 @@ function amRepDetailHtml(r, i) {
   const diff = x.vUp - avg;
   return `<div class="am-card am-detail-head"><b>${amL('تكرار', 'Rep')} ${x.n}</b><button type="button" class="am-x" data-am-close-rep="1">×</button></div>
   <div class="am-card am-score">
-    <div class="am-ring" style="border-color:#C6FF00"><b>${amNum(x.vUp, 2)}</b><span>${AM_U.ms()} ${amL('طلوع', 'up')}</span></div>
+    <div class="am-ring" style="border-color:#C6FF00"><b>${amNum(x.vUp, 2)}</b><span>${AM_U.ms()} ${amL('صعود', 'up')}</span></div>
     <div class="am-kv">
       <div><span>${amL('ميل البار عن الأفقي', 'Bar tilt from level')}</span><b>${amNum(x.tilt, 1)}°</b></div>
       <div><span>${amL('زاوية الكوع', 'Elbow angle')}</span><b>${amNum(x.elbowBottom, 0)}° ${amL('إلى', 'to')} ${amNum(x.elbowTop, 0)}°</b></div>
@@ -542,7 +542,7 @@ function amRepDetailHtml(r, i) {
   <div class="am-card"><div class="am-h">${amL('مراحل التكرار', 'Rep phases')} <span>${amL('ثانية', 'seconds')}</span></div>
     <div class="am-phases">
       <div style="flex:${Math.max(1, x.tDown)};background:#3E4C42">${amL('هبوط', 'Down')} ${amNum(x.tDown, 2)}</div>
-      <div style="flex:${Math.max(1, x.tUp)};background:#C6FF00;color:#0A0E0C">${amL('طلوع', 'Up')} ${amNum(x.tUp, 2)}</div>
+      <div style="flex:${Math.max(1, x.tUp)};background:#C6FF00;color:#0A0E0C">${amL('صعود', 'Up')} ${amNum(x.tUp, 2)}</div>
     </div></div>
   <div class="am-card am-note"><p>${amL('ميل البار ومسافته عن الكتف مقيسان من خط الرسغين، لا من البار نفسه.', 'Bar tilt and bar-to-shoulder distance are measured from the wrist line, not the bar itself.')}</p></div>`;
 }
@@ -621,7 +621,7 @@ function amDrawFrame(cv, v, r) {
   const i2 = r.allFrames.indexOf(f);
   const nxt = r.allFrames[Math.min(r.allFrames.length - 1, i2 + 3)];
   const dy = nxt.yM - f.yM;
-  const phase = Math.abs(dy) < 0.004 ? amL('ثبات', 'Hold') : (dy > 0 ? amL('هبوط', 'Down') : amL('طلوع', 'Up'));
+  const phase = Math.abs(dy) < 0.004 ? amL('ثبات', 'Hold') : (dy > 0 ? amL('هبوط', 'Down') : amL('صعود', 'Up'));
   return { elbow: (elL + elR) / 2, tilt: Math.abs(f.tilt), phase, rep: rep ? rep.n : null };
 }
 function amAngle3(a, b, c) {
@@ -711,7 +711,7 @@ function amReportCanvas(r) {
   const rows = [
     [amL('التكرارات', 'Reps'), String(r.reps.length)],
     [amL('متوسط المدى', 'Average range'), Math.round(r.romAvg * 100) + ' ' + AM_U.cm()],
-    [amL('سرعة الطلوع', 'Lifting speed'), amNum(r.vUp, 2) + ' ' + AM_U.ms()],
+    [amL('سرعة الصعود', 'Lifting speed'), amNum(r.vUp, 2) + ' ' + AM_U.ms()],
     [amL('سرعة الهبوط', 'Lowering speed'), amNum(r.vDown, 2) + ' ' + AM_U.ms()],
     [amL('زاوية الكوع', 'Elbow angle'), Math.round(r.elbowBottom) + '° → ' + Math.round(r.elbowTop) + '°'],
     [amL('ميل البار عن الأفقي', 'Bar tilt from level'), amNum(r.tiltAvg, 1) + '°'],
