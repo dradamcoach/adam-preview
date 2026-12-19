@@ -296,6 +296,10 @@ async function check(user) {
     if (!snap.exists()) return;
     const d = snap.data() || {};
     if (!d.healthConsentAt || d.intakeAt) return;
+    /* العميل الجديد أنهى استبيان التسجيل للتو: لا نفتح استبيانًا ثانيًا فوقه في نفس الجلسة.
+       يظهر في زيارة لاحقة بعد 24 ساعة من التسجيل */
+    const signedAt = Date.parse(d.healthConsentAt) || 0;
+    if (signedAt && Date.now() - signedAt < 24 * 60 * 60 * 1000) return;
     me = email;
     if (d.trainingPlace) st.place = d.trainingPlace;
     if (d.fitnessLevel) st.level = d.fitnessLevel;

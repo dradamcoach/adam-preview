@@ -7,7 +7,7 @@ import { FOOD_LIBRARY as BASE_FOOD_LIBRARY, FOOD_CATEGORIES, FOOD_UNITS, FOOD_SE
 import { NUTRITION_PROGRAMS as BASE_NUTRITION_PROGRAMS } from './nutrition-programs.js';
 import { MODALITIES as BASE_MODALITIES, MODALITY_PROTOCOLS as BASE_MODALITY_PROTOCOLS } from './modalities-library.js';
 import { HEALTH_CONDITIONS, CONDITION_ORDER, PREGNANCY, POSTPARTUM, CYCLE_PHASES, CYCLE_ORDER, CYCLE_RED_FLAGS } from './health-conditions.js?v=3';
-import { intakeBits } from './client-intake.js?v=2';
+import { intakeBits } from './client-intake.js?v=3';
 import { companyCategoryName, safeHttps } from './company-store.js?v=4';
 import { SUPPLEMENT_LIBRARY as BASE_SUPPLEMENT_LIBRARY, SUPPLEMENT_CATEGORIES, EVIDENCE_GRADES } from './supplement-library.js';
 import { SPORTS, SPORT_GROUPS, SPORT_METRICS, METRIC_FIELDS, SPORT_TEMPLATES as BASE_SPORT_TEMPLATES } from './sports.js';
@@ -169,7 +169,7 @@ const TEXT = {
     logout: 'تسجيل الخروج',
     delete_account_btn: 'حذف حسابي',
     delete: 'حذف',
-    route_loading: 'بنحمّل بياناتك…',
+    route_loading: 'جارٍ تحميل بياناتك…',
     account_settings: "إعدادات الحساب",
     pause_options_hint: "اختار بين إيقاف الحساب مؤقتًا أو حذفه نهائيًا.",
     pause_button: "إيقاف مؤقت",
@@ -421,7 +421,7 @@ const TEXT = {
     f4_b6: 'أرسل لمدربك رسالة في المحادثة وأخبره كيف كانت الأيام الأولى، وما الذي صعب عليك.',
     f4_s7: 'راجع أسبوعك',
     f4_b7: 'افتح صفحة تقدّمك واطّلع على ما أنجزته في الأسبوع الأول.',
-    f4_go: 'يلا بينا',
+    f4_go: 'هيا بنا',
     f4_tomorrow: 'أحسنت — خطوة الغد: {next}',
     f4_all_done: 'أنهيت الأسبوع الأول — لقد بدأت فعلًا.',
     other_coaches_templates_group: 'قوالب متخصصين آخرين',
@@ -723,7 +723,7 @@ const TEXT = {
     ib_add_title: 'تسجيل قياس جديد',
     ib_bodyfat: 'نسبة الدهون %',
     ib_muscle: 'الكتلة العضلية (كجم)',
-    ib_visceral: 'الدهون الحشوية (مستوى)',
+    ib_visceral: 'الدهون الحشوية',
     ib_water: 'نسبة الماء بالجسم %',
     ib_notes: 'ملاحظات (اختياري)',
     ib_save_btn: '+ حفظ القياس',
@@ -1965,7 +1965,7 @@ const TEXT = {
     chal_my_team: "فريقك: {t}",
     chal_pick_team: "اختر فريقك",
     chal_join: "اشترك",
- chal_joined: "اشتركت في «{t}» — يلا بينا",
+ chal_joined: "اشتركت في «{t}»، هيا بنا",
     chal_board: "الترتيب",
     chal_board_failed: "تعذّر جلب الترتيب الآن — حاول مرة أخرى",
     chal_board_empty: "لم يشترك أحد بعد — كن الأول!",
@@ -20989,7 +20989,7 @@ function showClientDay() {
           beadsBox.className = 'beads workout-set-beads';
           const hint = document.createElement('div');
           hint.className = 'workout-set-hint';
-          hint.textContent = lang === 'ar' ? 'المجموعات: اضغط على رقم المجموعة بعد ما تخلّصها' : 'Sets: tap a number after completing that set';
+          hint.textContent = lang === 'ar' ? 'المجموعات: اضغط على رقم المجموعة بعد أن تنهيها' : 'Sets: tap a number after completing that set';
           item.append(hint, beadsBox);
 
           function paintBeads() {
@@ -25073,7 +25073,13 @@ function refreshAll() {
     fillProviderApplySpecialtySelect();
   }
   if (!calculatorsScreen.classList.contains('hidden')) fillCalcSelects();
-  if (!progressScreen.classList.contains('hidden')) fillCheckinSelects();
+  /* الشريط السفلي بيفضل ظاهر فوق شاشة «تقدّمي» كمان، فنعيد كتابته بأي شاشة هو ظاهر عليها */
+  { const ab = document.getElementById('client-appbar'); if (ab && !ab.classList.contains('hidden') && clientScreen.classList.contains('hidden')) { try { renderAppbar(); } catch (e) { /* اختياري */ } } }
+  if (!progressScreen.classList.contains('hidden')) {
+    fillCheckinSelects();
+    /* ملخص «تقدّمي» والقوائم مبنية بنص ثابت وقت الرسم، فنعيد رسمها باللغة الجديدة */
+    [renderSessionsPanel, renderInbodyList, renderCheckinList].forEach(function (fn) { try { fn(); } catch (e) { /* اختياري */ } });
+  }
   if (!coachScreen.classList.contains('hidden')) {
     renderCoachBasics();
     if (coachMode === 'rehab') showRehab();
@@ -25081,8 +25087,12 @@ function refreshAll() {
     else if (coachMode === 'injuries') loadCoachInjuryReports();
     else showCoachDay();
   }
-  if (!clientScreen.classList.contains('hidden')) {
+  /* شاشة العميل بتتعاد رسمها كمان لو اللغة اتغيّرت وهو على شاشة «تقدّمي» أو غيرها،
+     عشان لما يرجع لتمرينه ميلاقيش الأيام والكروت بلغة قديمة */
+  if (!clientScreen.classList.contains('hidden') || (clientEmail && !currentProviderEmail)) {
     renderAppbar();
+    /* زرار «رجوع» و«صمّم تمرينك بنفسك» فوق الأقسام بيتكتبوا مرة واحدة وقت فتح القسم */
+    try { ensureClientBackBars(); ensureOwnLinks(); } catch (e) { /* اختياري */ }
     renderVerifyBanner(auth.currentUser);
     if (clientMode === 'home') renderClientHome();
     renderSafetyBanner();
