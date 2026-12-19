@@ -46,3 +46,7 @@
 .hv-empty img { width: 92px; height: 92px; object-fit: contain; opacity: .95; filter: drop-shadow(0 8px 16px rgba(0,0,0,.55)); }
 .hv-empty-sm img { width: 64px; height: 64px; }
 .hv-av img.hv-av-f { object-position: 50% 0; transform: scale(2.4); transform-origin: 50% 4%; }
+/* شخصية ADAM في الشاشات الفاضية (adamFigure في app.js) */
+.state-art.has-char-art, .empty-art.has-char-art { width: 100%; border-radius: 0; display: flex; justify-content: center; align-items: flex-end; height: auto; min-height: 0; background: none; }
+img.adam-char-art { display: block; width: auto; height: 150px; max-width: 70%; object-fit: contain; margin: 0 auto 6px; border-radius: 22px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.6)); }
+.state-rest img.adam-char-art, .empty-art img.adam-char-art { height: 120px; }

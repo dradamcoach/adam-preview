@@ -8424,7 +8424,21 @@ onAuthStateChanged(auth, async function (user) {
 /* رسمات الشاشات الفاضية (مكتبة hairline — MIT). بتتحمّل لما الشاشة الفاضية تظهر بس، فمفيش أثر على سرعة الفتح */
 function addFig(parent, name) { const d = document.createElement('div'); d.className = 'state-art state-fig'; parent.appendChild(d); adamFigure(d, name); return d; }
 const ADAM_ART = { barbell: 1, kettlebell: 1, scale: 1, stopwatch: 1, shoe: 1, pulse: 1, plate: 1, pitch: 1, firstaid: 1, trophy: 1 };
+/* شخصية ADAM (adam-icons/*.webp) مكان الرسمات الخطية في الشاشات الفاضية — من تصميم v6.
+   القفل والخزنة والموبايل بيفضلوا رسمات خطية لأنها شاشات تنبيه مش شاشات فاضية */
+const ADAM_CHAR_ART = { barbell: 'training', kettlebell: 'training', plate: 'food', firstaid: 'injury', trophy: 'trophy', pitch: 'team', basket: 'store', cabinet: 'team', stopwatch: 'hourglass', shoe: 'run', pulse: 'pulse', scale: 'progress', rest: 'stretch', physio: 'physio' };
 function adamFigure(host, name) {
+  if (ADAM_CHAR_ART[name]) {
+    const im = document.createElement('img');
+    im.className = 'adam-char-art';
+    im.src = 'adam-icons/' + ADAM_CHAR_ART[name] + '.webp';
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.setAttribute('aria-hidden', 'true');
+    im.onerror = function () { im.remove(); };
+    host.classList.add('has-char-art');
+    host.appendChild(im);
+    return;
+  }
   if (ADAM_ART[name]) {
     import('./adam-art.js').then(function (m) { if (host.isConnected) m.art(name, host); }).catch(function () { /* من غير رسمة: الكلام لوحده كفاية */ });
     return;
@@ -20725,7 +20739,7 @@ function showClientDay() {
   resetButton.classList.toggle('hidden', !isToday || day.rest || total === 0);
 
   if (day.rest) {
-    clientSections.appendChild(clientStateCard('rest', t('rest_title'), t('rest_msg')));
+    clientSections.appendChild(clientStateCard('rest', t('rest_title'), t('rest_msg'), 'rest'));
   } else if (total === 0) {
     clientSections.appendChild(clientStateCard('empty', t('no_plan_title'), t('no_plan'), 'barbell'));
     appendOwnWorkout(clientSections);
@@ -45719,7 +45733,7 @@ function showClientPhysio() {
   const p = clientPhysio;
   box.appendChild(phEl('h2', '', t('ph_client_title')));
   if (!physioHasContent(p)) {
-    box.appendChild(clientStateCard('empty', t('ph_client_empty_title'), t('ph_client_empty')));
+    box.appendChild(clientStateCard('empty', t('ph_client_empty_title'), t('ph_client_empty'), 'physio'));
     return;
   }
   if (p.diagnosis || p.goals) {
