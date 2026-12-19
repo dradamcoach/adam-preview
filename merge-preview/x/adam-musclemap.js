@@ -9,6 +9,8 @@
   'use strict';
   var DIR = 'muscle-map/';
   var sex = 'male', view = 'front', sel = '', data = null, loading = null;
+  var BACK = ['abductors'];
+  var EXTRA = { abductors: { ar: 'المبعدة', en: 'Abductors' }, adductors: { ar: 'الضامة', en: 'Adductors' } };
   var TXT = {
     ar: { btn: 'خريطة العضلات', male: 'رجل', female: 'امرأة', front: 'من الأمام', back: 'من الخلف', hint: 'اضغط على عضلة لعرض تمارينها', clear: 'إلغاء الاختيار', err: 'تعذّر فتح الخريطة الآن', sec: 'تعمل معها' },
     en: { btn: 'Muscle map', male: 'Male', female: 'Female', front: 'Front', back: 'Back', hint: 'Tap a muscle to see its exercises', clear: 'Clear selection', err: 'Could not open the map right now', sec: 'Also works' }
@@ -26,7 +28,11 @@
     if (!root.getAttribute('viewBox')) root.setAttribute('viewBox', '0 0 896 1200');
     var groups = root.querySelectorAll('[data-region]');
     if (!groups.length) throw new Error('no regions');
-    groups.forEach(function (g) { g.classList.add('adm-r'); });
+    groups.forEach(function (g) { g.classList.add('adm-r'); g.setAttribute('fill-rule', 'evenodd'); });
+    /* المناطق الكبيرة (المبعدة) ترجع لورا عشان ماتغطيش البطن والفخذ وقت الضغط */
+    Array.prototype.slice.call(groups).forEach(function (g) {
+      if (BACK.indexOf(g.getAttribute('data-region')) !== -1) root.insertBefore(g, root.firstChild);
+    });
     root.removeAttribute('width'); root.removeAttribute('height');
     root.setAttribute('class', 'mm-svg mm-photo');
     return '<div class="mm-stack"><img class="mm-photo-base" src="' + DIR + 'body-' + key + '.jpg" alt="" draggable="false">' +
@@ -48,7 +54,7 @@
     }).catch(function (e) { loading = null; throw e; });
     return loading;
   }
-  function name(id) { var r = data && data.regions[id]; return r ? (lang() === 'en' ? r.en : r.ar) : id; }
+  function name(id) { var r = (data && data.regions[id]) || EXTRA[id]; return r ? ((lang() === 'en' ? r.en : r.ar) || id) : id; }
   function rerender() { try { if (window.__adamLibRender) window.__adamLibRender(); } catch (e) { /* اختياري */ } }
   function paint() {
     var panel = document.getElementById('mm-panel');

@@ -128,3 +128,5 @@ img.adam-empty-img { display: block; height: 110px; width: auto; max-width: 60%;
 .wd-actions button.secondary { background: rgba(255,255,255,.08) !important; color: inherit !important; border: 1px solid rgba(255,255,255,.14) !important; box-shadow: none !important; }
 .wd-art { border-radius: 18px; }
 .pg-bar span { unicode-bidi: plaintext; }
+.client-status.cc-st-ok, .client-status.cc-st-warn, .client-status.cc-st-late, .client-status.cc-st-none { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; justify-content: center; text-align: center; font-size: .74rem; max-width: 100%; }
+.mm-svg.mm-photo .adm-r { fill-rule: evenodd; }
