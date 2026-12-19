@@ -19,8 +19,8 @@ const REP_MIN_SEC = 0.8;       /* أقصر تكرار ممكن — أقل من �
 const EXT_MIN_GAP = 0.25;      /* أقل فرق زمني بين قمة وقاع */
 
 const AM_STRIP = [
-  ['SHOULDER', 'كتف'], ['LEGS', 'رجل'], ['BACK', 'ضهر'],
-  ['CHEST', 'بنش'], ['BICEPS', 'باي'], ['TRICEPS', 'تراي']
+  ['SHOULDER', 'كتف'], ['LEGS', 'أرجل'], ['BACK', 'ظهر'],
+  ['CHEST', 'صدر'], ['BICEPS', 'باي'], ['TRICEPS', 'تراي']
 ];
 const AM_PICK = {
   SHOULDER: 'SHOULDER-0652.webp', LEGS: 'LEGS-0204.webp', BACK: 'BACK-0108.webp',
@@ -204,7 +204,7 @@ function amMetrics(frames) {
 function amCss() {
   if (document.getElementById('am-css')) return;
   const l = document.createElement('link');
-  l.id = 'am-css'; l.rel = 'stylesheet'; l.href = 'adam-analysis.css?v=4';
+  l.id = 'am-css'; l.rel = 'stylesheet'; l.href = 'adam-analysis.css?v=5';
   document.head.appendChild(l);
 }
 
@@ -213,18 +213,18 @@ function amOpen(opts) {
   const existing = document.querySelector('.am-host');
   if (existing) return existing;   /* شاشة واحدة بس — مفيش تراكم شاشات فوق بعض */
   const host = amEl('div', 'am-host');
-  host.dir = 'rtl';
+  host.dir = amEN() ? 'ltr' : 'rtl';
   host.innerHTML = `
    <div class="am-sheet" role="dialog" aria-modal="true">
-     <div class="am-head"><b>تحليل التمرين من فيديو</b><span class="am-head-btns"><button type="button" class="am-min" aria-label="تصغير">تصغير</button><button type="button" class="am-x" aria-label="إغلاق">×</button></span></div>
+     <div class="am-head"><b>${amL('تحليل التمرين من فيديو', 'Workout video analysis')}</b><span class="am-head-btns"><button type="button" class="am-min" aria-label="${amL('تصغير', 'Minimize')}">${amL('تصغير', 'Minimize')}</button><button type="button" class="am-x" aria-label="${amL('إغلاق', 'Close')}">×</button></span></div>
      <div class="am-body">
        <div class="am-intro">
-         <div class="am-t">صوّر أدائك بكاميرا الموبايل</div>
-         <div class="am-s">يتم التحليل على جهازك. الفيديو لا يُرفع إلى أي سيرفر.</div>
-         <label class="am-pick"><input type="file" accept="video/*" hidden>اختر فيديو التمرين</label>
-         <div class="am-hint">أفضل نتيجة: ثبّت الهاتف على حامل، مع ظهور الجسم كاملًا في الكادر وإضاءة واضحة.</div>
+         <div class="am-t">${amL('صوّر أداءك بكاميرا الهاتف', 'Film your set with your phone camera')}</div>
+         <div class="am-s">${amL('يتم التحليل على جهازك، ولا يُرفع الفيديو إلى أي خادم.', 'The analysis runs on your device. The video is not uploaded anywhere.')}</div>
+         <label class="am-pick"><input type="file" accept="video/*" hidden>${amL('اختر فيديو التمرين', 'Choose a workout video')}</label>
+         <div class="am-hint">${amL('لأفضل نتيجة: ثبّت الهاتف على حامل، مع ظهور الجسم كاملًا في الكادر وإضاءة واضحة.', 'For best results: put the phone on a stand, keep your whole body in frame, and use good light.')}</div>
        </div>
-       <div class="am-run" hidden><div class="am-bar"><i></i></div><div class="am-st">جارٍ التحليل…</div><button type="button" class="am-cancel">إلغاء التحليل</button></div>
+       <div class="am-run" hidden><div class="am-bar"><i></i></div><div class="am-st">${amL('جارٍ التحليل…', 'Analyzing…')}</div><button type="button" class="am-cancel">${amL('إلغاء التحليل', 'Cancel analysis')}</button></div>
        <div class="am-res" hidden></div>
      </div>
    </div>`;
@@ -235,7 +235,7 @@ function amOpen(opts) {
     if (!pill) return;
     const n = pill.querySelector('.am-pill-n');
     if (n) n.textContent = txt; else pill.insertAdjacentHTML('afterbegin', '<b class="am-pill-n">' + txt + '</b>');
-    pill.classList.toggle('ready', /جاهز/.test(txt));
+    pill.classList.toggle('ready', /جاهز|Ready/.test(txt));
     pill.style.display = 'flex';
   };
   host.querySelector('.am-min').addEventListener('click', () => {
@@ -367,7 +367,7 @@ async function amRun(host, file) {
   AM_URLS.push(url);
   v.src = url; v.muted = true; v.playsInline = true;
   await new Promise(r => { v.onloadedmetadata = r; setTimeout(r, 4000); });
-  st.innerHTML = 'جارٍ تجهيز الفيديو…';
+  st.innerHTML = amL('جارٍ تجهيز الفيديو…', 'Preparing the video…');
   await new Promise(r => {
     if (v.readyState >= 2 && v.videoWidth) return r();
     const f = () => { if (v.readyState >= 2 && v.videoWidth) r(); else setTimeout(f, 80); };
@@ -376,29 +376,29 @@ async function amRun(host, file) {
   });
   let rep;
   try {
-    rep = await amAnalyse(v, p => { bar.style.width = Math.round(p * 100) + '%'; st.innerHTML = 'جارٍ التحليل <bdi dir="ltr">' + Math.round(p * 100) + '%</bdi>';
+    rep = await amAnalyse(v, p => { bar.style.width = Math.round(p * 100) + '%'; st.innerHTML = amL('جارٍ التحليل', 'Analyzing') + ' <bdi dir="ltr">' + Math.round(p * 100) + '%</bdi>';
       if (host.amPill) host.amPill(Math.round(p * 100) + '%'); }, pts => amDrawSkel(cv, v, pts));
   } catch (e) {
-    st.textContent = 'تعذّر قراءة هذا الفيديو. جرّب فيديو آخر.';
+    st.textContent = amL('تعذّرت قراءة هذا الفيديو. جرّب فيديو آخر.', 'Could not read this video. Try another one.');
     return;
   }
   if (AM_ABORT) {
     run.hidden = true; res.hidden = false;
-    res.innerHTML = '<div class="am-card am-bad"><b>تم إلغاء التحليل</b><p>يمكنك اختيار فيديو آخر في أي وقت.</p></div>';
+    res.innerHTML = '<div class="am-card am-bad"><b>' + amL('تم إلغاء التحليل', 'Analysis canceled') + '</b><p>' + amL('يمكنك اختيار فيديو آخر في أي وقت.', 'You can choose another video any time.') + '</p></div>';
     return;
   }
   if (v.error || !v.videoWidth) {
     run.hidden = true; res.hidden = false;
     const code = v.error ? v.error.code : 0;
     const why = code === 4 || !v.videoWidth
-      ? 'المتصفح مش قادر يقرا صيغة الفيديو ده. جرّب فيديو من الكاميرا مباشرة أو من معرض الصور، أو حوّله لـMP4 (H.264).'
-      : 'حصلت مشكلة في تحميل الفيديو. جرّب فيديو تاني.';
-    res.innerHTML = `<div class="am-card am-bad"><b>تعذّر استخراج نتيجة من هذا الفيديو</b><p>${why}</p></div>`;
+      ? amL('لا يستطيع المتصفح قراءة صيغة هذا الفيديو. جرّب فيديو من الكاميرا مباشرة أو من معرض الصور، أو حوّله إلى MP4 (H.264).', 'This browser cannot read this video format. Try a video straight from the camera or the photo gallery, or convert it to MP4 (H.264).')
+      : amL('حدثت مشكلة في تحميل الفيديو. جرّب فيديو آخر.', 'There was a problem loading the video. Try another one.');
+    res.innerHTML = `<div class="am-card am-bad"><b>${amL('تعذّر استخراج نتيجة من هذا الفيديو', 'Could not get a result from this video')}</b><p>${why}</p></div>`;
     return;
   }
   run.hidden = true; res.hidden = false;
   rep.videoUrl = url; rep.videoDur = v.duration || 0;
-  if (host.amPill) host.amPill('جاهز');
+  if (host.amPill) host.amPill(amL('جاهز', 'Ready'));
   res.innerHTML = amReport(rep);
   amWire(res, rep);
 }
@@ -406,9 +406,9 @@ async function amRun(host, file) {
 function amReport(r) {
   if (!r.ok) {
     const why = r.reason === 'reps'
-      ? 'لا يوجد تكرار كامل واضح في الفيديو. صوّر من الجانب مع ظهور الجسم كاملًا في الكادر.'
-      : 'الفيديو قصير أو غير واضح. صوّر مجموعة كاملة من الجانب.';
-    return `<div class="am-card am-bad"><b>تعذّر استخراج نتيجة من هذا الفيديو</b><p>${why}</p></div>`;
+      ? amL('لا يوجد تكرار كامل واضح في الفيديو. صوّر من الجانب مع ظهور الجسم كاملًا في الكادر.', 'No clear full rep in this video. Film from the side with your whole body in frame.')
+      : amL('الفيديو قصير أو غير واضح. صوّر مجموعة كاملة من الجانب.', 'The video is too short or unclear. Film a full set from the side.');
+    return `<div class="am-card am-bad"><b>${amL('تعذّر استخراج نتيجة من هذا الفيديو', 'Could not get a result from this video')}</b><p>${why}</p></div>`;
   }
   const rep = r.reps;
   const chips = rep.map((x, i) => `<button type="button" class="am-chip" data-am-rep="${i}"><b>${x.n}</b><span>${amNum(x.vUp, 2)}</span></button>`).join('');
@@ -421,102 +421,102 @@ function amReport(r) {
   const worst = rep.reduce((a, b) => b.vUp < a.vUp ? b : a);
   const drop = r.dropPct;
   const verdict = r.reliable
-    ? `الأداء ثابت والمدى متساوٍ في ${rep.length} تكرارات. السرعة ${drop < 0 ? 'زادت' : 'نزلت'} ${amNum(Math.abs(drop), 1)}% بس، يعني مفيش تعب واضح لسه في المجموعة.`
-    : `الأرقام غير ثابتة بما يكفي للحكم على المجموعة. أعد التصوير من الجانب مع ظهور الجسم كاملًا.`;
+    ? (amEN() ? `Steady performance with an even range over ${rep.length} reps. Speed ${drop < 0 ? 'rose' : 'dropped'} only ${amNum(Math.abs(drop), 1)}%, so there is no clear fatigue in this set yet.` : `الأداء ثابت والمدى متساوٍ في ${rep.length} تكرارات. ${drop < 0 ? 'زادت' : 'انخفضت'} السرعة ${amNum(Math.abs(drop), 1)}% فقط، أي لا يظهر تعب واضح في المجموعة بعد.`)
+    : amL('الأرقام غير ثابتة بما يكفي للحكم على المجموعة. أعد التصوير من الجانب مع ظهور الجسم كاملًا.', 'The numbers are not steady enough to judge this set. Film again from the side with your whole body in frame.');
   return `
   <div class="am-tabs" id="am-tabs">
-    <button type="button" class="on" data-am-tab="overview">نظرة عامة</button>
-    <button type="button" data-am-tab="reps">التكرارات</button>
-    <button type="button" data-am-tab="overlay">المخطط</button>
-    <button type="button" data-am-tab="seen">ما تم قياسه</button>
-    <button type="button" data-am-tab="how">طريقة القياس</button>
+    <button type="button" class="on" data-am-tab="overview">${amL('نظرة عامة', 'Overview')}</button>
+    <button type="button" data-am-tab="reps">${amL('التكرارات', 'Reps')}</button>
+    <button type="button" data-am-tab="overlay">${amL('المخطط', 'Overlay')}</button>
+    <button type="button" data-am-tab="seen">${amL('ما تم قياسه', 'What was measured')}</button>
+    <button type="button" data-am-tab="how">${amL('طريقة القياس', 'How it is measured')}</button>
   </div>
 
   <div class="am-pane" data-am-pane="overview">
-    ${r.videoDur > AM_MAX_SEC + 0.5 ? `<div class="am-card am-note am-cut"><p>الفيديو أطول من 30 ثانية — يتم تحليل أول 30 ثانية فقط، لضمان سرعة التحليل على الهاتف.</p></div>` : ''}
+    ${r.videoDur > AM_MAX_SEC + 0.5 ? `<div class="am-card am-note am-cut"><p>${amL('الفيديو أطول من 30 ثانية، فيُحلَّل أول 30 ثانية فقط لضمان سرعة التحليل على الهاتف.', 'The video is longer than 30 seconds, so only the first 30 seconds are analyzed to keep it fast on the phone.')}</p></div>` : ''}
     <div class="am-card am-score">
-      <div class="am-ring"><b>${r.reliable ? r.score : '—'}</b><span>${r.reliable ? 'من 100' : 'يحتاج إلى مراجعة'}</span></div>
+      <div class="am-ring"><b>${r.reliable ? r.score : '—'}</b><span>${r.reliable ? amL('من 100', 'out of 100') : amL('يحتاج إلى مراجعة', 'Needs review')}</span></div>
       <div class="am-kv">
-        <div><span>تكرارات تم تحليلها</span><b>${rep.length}</b></div>
-        <div><span>تكرارات بمدى كامل</span><b>${r.fullStretch}/${rep.length}</b></div>
-        <div><span>متوسط المدى</span><b>${amNum(r.romAvg * 100, 0)} سم</b></div>
-        <div><span>سرعة الطلوع</span><b>${amNum(r.vUp, 2)} م/ث</b></div>
-        <div><span>سرعة الهبوط</span><b>${amNum(r.vDown, 2)} م/ث</b></div>
-        <div><span>تغيّر السرعة</span><b>${rep.length > 1 ? (drop < 0 ? 'زادت ' : 'نزلت ') + amNum(Math.abs(drop), 1) + '%' : '—'}</b></div>
+        <div><span>${amL('تكرارات تم تحليلها', 'Reps analyzed')}</span><b>${rep.length}</b></div>
+        <div><span>${amL('تكرارات بمدى كامل', 'Full-range reps')}</span><b>${r.fullStretch}/${rep.length}</b></div>
+        <div><span>${amL('متوسط المدى', 'Average range')}</span><b>${amNum(r.romAvg * 100, 0)} ${AM_U.cm()}</b></div>
+        <div><span>${amL('سرعة الصعود', 'Lifting speed')}</span><b>${amNum(r.vUp, 2)} ${AM_U.ms()}</b></div>
+        <div><span>${amL('سرعة الهبوط', 'Lowering speed')}</span><b>${amNum(r.vDown, 2)} ${AM_U.ms()}</b></div>
+        <div><span>${amL('تغيّر السرعة', 'Speed change')}</span><b>${rep.length > 1 ? (drop < 0 ? amL('زادت ', 'up ') : amL('انخفضت ', 'down ')) + amNum(Math.abs(drop), 1) + '%' : '—'}</b></div>
       </div>
     </div>
-    <div class="am-card"><div class="am-h">التكرارات <span>اضغط على التكرار لعرض تفاصيله</span></div><div class="am-chips">${chips}</div></div>
-    <div class="am-card"><div class="am-h">سرعة الطلوع لكل تكرار <span>م/ث</span></div><div class="am-bars">${bars}</div></div>
-    <div class="am-card am-note"><div class="am-h">القراءة</div><p>${verdict}</p></div>
-    <div class="am-card"><div class="am-h">حفظ وتصدير</div>
+    <div class="am-card"><div class="am-h">${amL('التكرارات', 'Reps')} <span>${amL('اضغط على التكرار لعرض تفاصيله', 'Tap a rep to see its details')}</span></div><div class="am-chips">${chips}</div></div>
+    <div class="am-card"><div class="am-h">${amL('سرعة الصعود لكل تكرار', 'Lifting speed per rep')} <span>${AM_U.ms()}</span></div><div class="am-bars">${bars}</div></div>
+    <div class="am-card am-note"><div class="am-h">${amL('القراءة', 'Reading')}</div><p>${verdict}</p></div>
+    <div class="am-card"><div class="am-h">${amL('حفظ وتصدير', 'Save and export')}</div>
       <div class="am-acts">
-        <button type="button" class="am-act primary" data-am-save="1">حفظ على هذا الجهاز</button>
-        <button type="button" class="am-act" data-am-image="1">تنزيل صورة التقرير</button>
-        <button type="button" class="am-act" data-am-video="1">تصدير فيديو</button>
+        <button type="button" class="am-act primary" data-am-save="1">${amL('حفظ على هذا الجهاز', 'Save on this device')}</button>
+        <button type="button" class="am-act" data-am-image="1">${amL('تنزيل صورة التقرير', 'Download report image')}</button>
+        <button type="button" class="am-act" data-am-video="1">${amL('تصدير فيديو', 'Export video')}</button>
       </div>
-      <div class="am-savehint">الحفظ على هذا الجهاز فقط — ملخص التحليل، بدون فيديو.</div>
+      <div class="am-savehint">${amL('يُحفظ ملخص التحليل على هذا الجهاز فقط، دون الفيديو.', 'Only the analysis summary is saved, on this device, without the video.')}</div>
       <div class="am-actnote" data-am-actnote="1"></div>
     </div>
   </div>
 
   <div class="am-pane" data-am-pane="reps" hidden>
-    <div class="am-card"><div class="am-h">جدول التكرارات <span>اضغط على الصف لعرض تفاصيله</span></div>
-      <table class="am-tbl"><thead><tr><th>تكرار</th><th>طلوع</th><th>هبوط</th><th>زمن الطلوع</th><th>مدى سم</th><th>ميل عن الأفقي</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="am-card"><div class="am-h">${amL('جدول التكرارات', 'Reps table')} <span>${amL('اضغط على الصف لعرض تفاصيله', 'Tap a row to see its details')}</span></div>
+      <table class="am-tbl"><thead><tr><th>${amL('تكرار', 'Rep')}</th><th>${amL('صعود', 'Up')}</th><th>${amL('هبوط', 'Down')}</th><th>${amL('زمن الصعود', 'Up time')}</th><th>${amL('المدى (سم)', 'Range (cm)')}</th><th>${amL('الميل عن الأفقي', 'Tilt')}</th></tr></thead><tbody>${rows}</tbody></table>
     </div>
-    ${rep.length > 1 ? `<div class="am-card"><div class="am-h">أقوى وأضعف تكرار</div>
+    ${rep.length > 1 ? `<div class="am-card"><div class="am-h">${amL('أقوى تكرار وأضعفه', 'Strongest and weakest rep')}</div>
       <div class="am-kv" style="grid-template-columns:1fr">
-        <div><span>أقوى تكرار</span><b>تكرار ${best.n} · ${amNum(best.vUp, 2)} م/ث</b></div>
-        <div><span>أضعف تكرار</span><b>تكرار ${worst.n} · ${amNum(worst.vUp, 2)} م/ث</b></div>
-        <div><span>الفرق بينهم</span><b>${amNum(Math.abs(best.vUp - worst.vUp), 2)} م/ث</b></div>
+        <div><span>${amL('أقوى تكرار', 'Strongest rep')}</span><b>${amL('تكرار', 'Rep')} ${best.n} · ${amNum(best.vUp, 2)} ${AM_U.ms()}</b></div>
+        <div><span>${amL('أضعف تكرار', 'Weakest rep')}</span><b>${amL('تكرار', 'Rep')} ${worst.n} · ${amNum(worst.vUp, 2)} ${AM_U.ms()}</b></div>
+        <div><span>${amL('الفرق بينهما', 'Difference')}</span><b>${amNum(Math.abs(best.vUp - worst.vUp), 2)} ${AM_U.ms()}</b></div>
       </div>
     </div>` : ''}
   </div>
 
   <div class="am-pane" data-am-pane="overlay" hidden>
     <div class="am-card">
-      <div class="am-h">الأوفرلاي <span>الهيكل والمفاصل والزوايا على الفيديو نفسه</span></div>
+      <div class="am-h">${amL('المخطط على الفيديو', 'Video overlay')} <span>${amL('الهيكل والمفاصل والزوايا على الفيديو نفسه', 'Skeleton, joints and angles on the video itself')}</span></div>
       <div class="am-vid"><video src="${r.videoUrl || ''}" muted playsinline preload="metadata"></video><canvas></canvas></div>
       <div class="am-vidbar">
-        <button type="button" class="am-play" data-am-play="1">تشغيل</button>
-        <div class="am-live"><span>المرحلة</span><b data-am-live="phase">—</b></div>
-        <div class="am-live"><span>كوع</span><b data-am-live="elbow">—</b></div>
-        <div class="am-live"><span>ميل</span><b data-am-live="tilt">—</b></div>
-        <div class="am-live"><span>تكرار</span><b data-am-live="rep">—</b></div>
+        <button type="button" class="am-play" data-am-play="1">${amL('تشغيل', 'Play')}</button>
+        <div class="am-live"><span>${amL('المرحلة', 'Phase')}</span><b data-am-live="phase">—</b></div>
+        <div class="am-live"><span>${amL('كوع', 'Elbow')}</span><b data-am-live="elbow">—</b></div>
+        <div class="am-live"><span>${amL('ميل', 'Tilt')}</span><b data-am-live="tilt">—</b></div>
+        <div class="am-live"><span>${amL('تكرار', 'Rep')}</span><b data-am-live="rep">—</b></div>
       </div>
       <div class="am-legend">
-        <span><b>1</b>كتف يسار</span><span><b>2</b>كتف يمين</span><span><b>3</b>كوع يسار</span><span><b>4</b>كوع يمين</span>
-        <span><b>5</b>رسغ يسار</span><span><b>6</b>رسغ يمين</span><span><b>7</b>حوض يسار</span><span><b>8</b>حوض يمين</span>
+        ${AM_NAMES().slice(0, 4).map((n, i) => `<span><b>${i + 1}</b>${n}</span>`).join('')}
+        ${AM_NAMES().slice(4).map((n, i) => `<span><b>${i + 5}</b>${n}</span>`).join('')}
       </div>
     </div>
-    <div class="am-card am-note"><div class="am-h">ما يظهر على الفيديو</div>
+    <div class="am-card am-note"><div class="am-h">${amL('ما يظهر على الفيديو', 'What you see on the video')}</div>
       <ul class="am-list">
-        <li>الخط الأخضر الفاتح: الهيكل المستخرج من الصورة — 8 مفاصل فقط (من الكتف إلى الحوض).</li>
-        <li>الأرقام على المفاصل مطابقة لمفتاح الأسماء أسفل الفيديو.</li>
-        <li>الأرقام المجاورة للكوع تمثل زاوية الكوع في تلك اللحظة، والمجاورة للرسغين تمثل ميل خط الرسغين.</li>
-        <li>المرحلة (هبوط / طلوع) محسوبة من اتجاه حركة الرسغين، لا من الصوت ولا من العدّاد.</li>
+        <li>${amL('الخط الأخضر الفاتح هو الهيكل المستخرج من الصورة: 8 مفاصل فقط، من الكتف إلى الحوض.', 'The light green line is the skeleton read from the picture: 8 joints only, from shoulders to hips.')}</li>
+        <li>${amL('الأرقام على المفاصل مطابقة لمفتاح الأسماء أسفل الفيديو.', 'The numbers on the joints match the key below the video.')}</li>
+        <li>${amL('الرقم المجاور للكوع هو زاوية الكوع في تلك اللحظة، والرقم المجاور للرسغين هو ميل خط الرسغين.', 'The number by the elbow is the elbow angle at that moment; the number by the wrists is the tilt of the wrist line.')}</li>
+        <li>${amL('المرحلة (هبوط أو صعود) محسوبة من اتجاه حركة الرسغين، لا من الصوت ولا من العدّاد.', 'The phase (down or up) comes from the direction the wrists move, not from sound or a counter.')}</li>
       </ul></div>
   </div>
 
   <div class="am-pane" data-am-pane="seen" hidden>
-    <div class="am-card"><div class="am-h">أرقام مستخرجة من الفيديو مباشرة</div><ul class="am-list">
-      <li>${r.frames} إطار اتقرأ، ${rep.length} تكرارات اتقسمت.</li>
-      <li>الكوع فوق: ${amNum(r.elbowBottom, 0)}° لـ ${amNum(r.elbowTop, 0)}° في كل التكرارات.</li>
-      <li>ميل خط الرسغين عن الأفقي: ${amNum(r.tiltAvg, 1)}° (تفاوت ${amNum(r.tiltSd, 1)}°).</li>
-      <li>مسافة الرسغين عن الكتف: ${amNum(r.barShoulderAvg * 100, 0)} سم.</li>
-      <li>المدى: ${amNum(Math.min(...rep.map(x => x.rom)) * 100, 0)} لـ ${amNum(Math.max(...rep.map(x => x.rom)) * 100, 0)} سم.</li>
+    <div class="am-card"><div class="am-h">${amL('أرقام مستخرجة من الفيديو مباشرة', 'Numbers taken straight from the video')}</div><ul class="am-list">
+      <li>${amEN() ? `${r.frames} frames read, ${rep.length} reps found.` : `قُرئ ${r.frames} إطارًا، وقُسّمت ${rep.length} تكرارات.`}</li>
+      <li>${amEN() ? `Elbow: ${amNum(r.elbowBottom, 0)}° to ${amNum(r.elbowTop, 0)}° across all reps.` : `الكوع: من ${amNum(r.elbowBottom, 0)}° إلى ${amNum(r.elbowTop, 0)}° في كل التكرارات.`}</li>
+      <li>${amL('ميل خط الرسغين عن الأفقي', 'Wrist-line tilt from level')}: ${amNum(r.tiltAvg, 1)}° (${amL('تفاوت', 'spread')} ${amNum(r.tiltSd, 1)}°).</li>
+      <li>${amL('مسافة الرسغين عن الكتف', 'Wrists to shoulders')}: ${amNum(r.barShoulderAvg * 100, 0)} ${AM_U.cm()}.</li>
+      <li>${amL('المدى', 'Range')}: ${amNum(Math.min(...rep.map(x => x.rom)) * 100, 0)} ${amL('إلى', 'to')} ${amNum(Math.max(...rep.map(x => x.rom)) * 100, 0)} ${AM_U.cm()}.</li>
     </ul></div>
-    <div class="am-card am-note"><div class="am-h">ما تم تفسيره</div><p>${verdict}</p>
-      <p style="margin-top:6px;opacity:.7">هذه قراءة من الأرقام، وليست قياسًا مباشرًا للعضلة أو للإجهاد.</p></div>
+    <div class="am-card am-note"><div class="am-h">${amL('ما تم تفسيره', 'What it means')}</div><p>${verdict}</p>
+      <p style="margin-top:6px;opacity:.7">${amL('هذه قراءة من الأرقام، وليست قياسًا مباشرًا للعضلة أو للإجهاد.', 'This is a reading of the numbers, not a direct measure of the muscle or of fatigue.')}</p></div>
   </div>
 
   <div class="am-pane" data-am-pane="how" hidden>
-    <div class="am-card am-note"><div class="am-h">طريقة القياس</div>
-      <p>المسافات محوّلة من بكسل إلى متر على أساس طول الجذع ${TORSO_M} م. السرعة ±10%. ميل البار (عن الأفقي) ومسافة البار عن الكتف محسوبان من خط الرسغين لا من البار نفسه. المدى الكامل محسوب على كوع ≥150°. يُقسَّم التكرار من مسار الرسغين: من أعلى نقطة إلى أقل نقطة.</p></div>
-    <div class="am-card am-note"><div class="am-h">ما لا يتم قياسه</div>
+    <div class="am-card am-note"><div class="am-h">${amL('طريقة القياس', 'How it is measured')}</div>
+      <p>${amEN() ? `Distances are converted from pixels to meters using a torso length of ${TORSO_M} m. Speed is within ±10%. Bar tilt (from level) and bar-to-shoulder distance come from the wrist line, not the bar itself. A full range means an elbow of 150° or more. Each rep is split from the wrist path, from the highest point to the lowest.` : `تُحوَّل المسافات من بكسل إلى متر على أساس طول الجذع ${TORSO_M} م. دقة السرعة ±10%. ميل البار عن الأفقي ومسافة البار عن الكتف محسوبان من خط الرسغين لا من البار نفسه. المدى الكامل يعني كوعًا بزاوية 150° أو أكثر. يُقسَّم التكرار من مسار الرسغين، من أعلى نقطة إلى أدنى نقطة.`}</p></div>
+    <div class="am-card am-note"><div class="am-h">${amL('ما لا يتم قياسه', 'What is not measured')}</div>
       <ul class="am-list">
-        <li>البار نفسه لا يُكتشف كجسم — الميل والمسافة محسوبان من الرسغين.</li>
-        <li>الإجهاد العضلي غير مقيس، والسرعة مؤشر غير مباشر.</li>
-        <li>إذا لم تكن الكاميرا من الجانب، تقل دقة الزوايا.</li>
+        <li>${amL('لا يُكتشف البار نفسه كجسم، فالميل والمسافة محسوبان من الرسغين.', 'The bar itself is not detected; tilt and distance come from the wrists.')}</li>
+        <li>${amL('الإجهاد العضلي غير مقيس، والسرعة مؤشر غير مباشر.', 'Muscle fatigue is not measured; speed is only an indirect sign.')}</li>
+        <li>${amL('إذا لم تكن الكاميرا من الجانب، تقل دقة الزوايا.', 'If the camera is not to the side, angles are less accurate.')}</li>
       </ul></div>
   </div>
 
@@ -527,30 +527,32 @@ function amRepDetailHtml(r, i) {
   const x = r.reps[i];
   const avg = r.reps.reduce((a, b) => a + b.vUp, 0) / r.reps.length;
   const diff = x.vUp - avg;
-  return `<div class="am-card am-detail-head"><b>تكرار ${x.n}</b><button type="button" class="am-x" data-am-close-rep="1">×</button></div>
+  return `<div class="am-card am-detail-head"><b>${amL('تكرار', 'Rep')} ${x.n}</b><button type="button" class="am-x" data-am-close-rep="1">×</button></div>
   <div class="am-card am-score">
-    <div class="am-ring" style="border-color:#C6FF00"><b>${amNum(x.vUp, 2)}</b><span>م/ث طلوع</span></div>
+    <div class="am-ring" style="border-color:#C6FF00"><b>${amNum(x.vUp, 2)}</b><span>${AM_U.ms()} ${amL('صعود', 'up')}</span></div>
     <div class="am-kv">
-      <div><span>ميل البار عن الأفقي</span><b>${amNum(x.tilt, 1)}°</b></div>
-      <div><span>زاوية الكوع</span><b>${amNum(x.elbowBottom, 0)}° لـ ${amNum(x.elbowTop, 0)}°</b></div>
-      <div><span>خط الكتف عن الأفقي</span><b>${amNum(x.shoulder, 1)}°</b></div>
-      <div><span>بار ← كتف</span><b>${amNum(x.barShoulder * 100, 0)} سم</b></div>
-      <div><span>المدى</span><b>${amNum(x.rom * 100, 0)} سم</b></div>
-      <div><span>فرق عن المتوسط</span><b>${diff >= 0 ? '+' : ''}${amNum(diff, 2)}</b></div>
+      <div><span>${amL('ميل البار عن الأفقي', 'Bar tilt from level')}</span><b>${amNum(x.tilt, 1)}°</b></div>
+      <div><span>${amL('زاوية الكوع', 'Elbow angle')}</span><b>${amNum(x.elbowBottom, 0)}° ${amL('إلى', 'to')} ${amNum(x.elbowTop, 0)}°</b></div>
+      <div><span>${amL('خط الكتف عن الأفقي', 'Shoulder line from level')}</span><b>${amNum(x.shoulder, 1)}°</b></div>
+      <div><span>${amL('من البار إلى الكتف', 'Bar to shoulder')}</span><b>${amNum(x.barShoulder * 100, 0)} ${AM_U.cm()}</b></div>
+      <div><span>${amL('المدى', 'Range')}</span><b>${amNum(x.rom * 100, 0)} ${AM_U.cm()}</b></div>
+      <div><span>${amL('الفرق عن المتوسط', 'Difference from average')}</span><b>${diff >= 0 ? '+' : ''}${amNum(diff, 2)}</b></div>
     </div>
   </div>
-  <div class="am-card"><div class="am-h">مراحل التكرار <span>ثانية</span></div>
+  <div class="am-card"><div class="am-h">${amL('مراحل التكرار', 'Rep phases')} <span>${amL('ثانية', 'seconds')}</span></div>
     <div class="am-phases">
-      <div style="flex:${Math.max(1, x.tDown)};background:#3E4C42">هبوط ${amNum(x.tDown, 2)}</div>
-      <div style="flex:${Math.max(1, x.tUp)};background:#C6FF00;color:#0A0E0C">طلوع ${amNum(x.tUp, 2)}</div>
+      <div style="flex:${Math.max(1, x.tDown)};background:#3E4C42">${amL('هبوط', 'Down')} ${amNum(x.tDown, 2)}</div>
+      <div style="flex:${Math.max(1, x.tUp)};background:#C6FF00;color:#0A0E0C">${amL('صعود', 'Up')} ${amNum(x.tUp, 2)}</div>
     </div></div>
-  <div class="am-card am-note"><p>ميل البار ومسافة البار عن الكتف مقاسين من خط الرسغين مش من البار نفسه.</p></div>`;
+  <div class="am-card am-note"><p>${amL('ميل البار ومسافته عن الكتف مقيسان من خط الرسغين، لا من البار نفسه.', 'Bar tilt and bar-to-shoulder distance are measured from the wrist line, not the bar itself.')}</p></div>`;
 }
 
 
 
 /* ---------------------------------------------------------------- الأوفرلاي */
-const AM_NAMES = ['كتف يسار', 'كتف يمين', 'كوع يسار', 'كوع يمين', 'رسغ يسار', 'رسغ يمين', 'حوض يسار', 'حوض يمين'];
+const AM_NAMES = () => amEN() ? ['Left shoulder', 'Right shoulder', 'Left elbow', 'Right elbow', 'Left wrist', 'Right wrist', 'Left hip', 'Right hip'] : ['الكتف الأيسر', 'الكتف الأيمن', 'الكوع الأيسر', 'الكوع الأيمن', 'الرسغ الأيسر', 'الرسغ الأيمن', 'الحوض الأيسر', 'الحوض الأيمن'];
+/* الوحدات حسب اللغة */
+const AM_U = { cm: () => amL('سم', 'cm'), ms: () => amL('م/ث', 'm/s') };
 const AM_EDGES = [[0, 1], [0, 2], [2, 4], [1, 3], [3, 5], [0, 6], [1, 7], [6, 7], [2, 3], [4, 5]];
 
 function amNearest(frames, t) {
@@ -612,14 +614,14 @@ function amDrawFrame(cv, v, r) {
   /* الزوايا: الكوعين وميل خط الرسغين */
   const elL = amAngle3(f.pts[0], f.pts[2], f.pts[4]);
   const elR = amAngle3(f.pts[1], f.pts[3], f.pts[5]);
-  amTag(ctx, (P[2][0] + P[3][0]) / 2, Math.min(P[2][1], P[3][1]) + 30, 'كوع ' + Math.round((elL + elR) / 2) + '°');
+  amTag(ctx, (P[2][0] + P[3][0]) / 2, Math.min(P[2][1], P[3][1]) + 30, amL('كوع ', 'Elbow ') + Math.round((elL + elR) / 2) + '°');
   amTag(ctx, (P[4][0] + P[5][0]) / 2, (P[4][1] + P[5][1]) / 2 - 16, amNum(Math.abs(f.tilt), 1) + '°');
   /* المرحلة */
   const rep = amRepAt(r, v.currentTime);
   const i2 = r.allFrames.indexOf(f);
   const nxt = r.allFrames[Math.min(r.allFrames.length - 1, i2 + 3)];
   const dy = nxt.yM - f.yM;
-  const phase = Math.abs(dy) < 0.004 ? 'ثبات' : (dy > 0 ? 'هبوط' : 'طلوع');
+  const phase = Math.abs(dy) < 0.004 ? amL('ثبات', 'Hold') : (dy > 0 ? amL('هبوط', 'Down') : amL('صعود', 'Up'));
   return { elbow: (elL + elR) / 2, tilt: Math.abs(f.tilt), phase, rep: rep ? rep.n : null };
 }
 function amAngle3(a, b, c) {
@@ -641,17 +643,17 @@ function amOverlay(pane, r) {
       live('phase').textContent = s.phase;
       live('elbow').textContent = Math.round(s.elbow) + '°';
       live('tilt').textContent = amNum(s.tilt, 1) + '°';
-      live('rep').textContent = s.rep ? (s.rep + ' من ' + r.reps.length) : '—';
+      live('rep').textContent = s.rep ? (s.rep + amL(' من ', ' of ') + r.reps.length) : '—';
     }
     raf = requestAnimationFrame(tick);
   };
   const start = () => { if (!raf) raf = requestAnimationFrame(tick); };
   start();
   if (btn) btn.addEventListener('click', () => {
-    if (v.paused) { v.play(); btn.textContent = 'إيقاف مؤقت'; }
-    else { v.pause(); btn.textContent = 'تشغيل'; }
+    if (v.paused) { v.play(); btn.textContent = amL('إيقاف مؤقت', 'Pause'); }
+    else { v.pause(); btn.textContent = amL('تشغيل', 'Play'); }
   });
-  v.addEventListener('ended', () => { if (btn) btn.textContent = 'تشغيل'; });
+  v.addEventListener('ended', () => { if (btn) btn.textContent = amL('تشغيل', 'Play'); });
 }
 
 
@@ -676,7 +678,7 @@ function amSaveResult(r) {
     localStorage.setItem(AM_STORE, JSON.stringify(list.slice(0, 30)));
     return { ok: true };
   } catch (e) {
-    return { ok: false, msg: 'تعذّر الحفظ على هذا الجهاز — المساحة ممتلئة أو التخزين مقفول في المتصفح.' };
+    return { ok: false, msg: amL('تعذّر الحفظ على هذا الجهاز، فالمساحة ممتلئة أو التخزين مغلق في المتصفح.', 'Could not save on this device. Storage is full or blocked in this browser.') };
   }
 }
 
@@ -688,12 +690,12 @@ function amReportCanvas(r) {
   c.fillStyle = '#0A0E0C'; c.fillRect(0, 0, W, H);
   c.fillStyle = '#111814'; c.fillRect(60, 60, W - 120, H - 120);
   c.strokeStyle = '#1E2A22'; c.lineWidth = 2; c.strokeRect(60, 60, W - 120, H - 120);
-  c.direction = 'rtl'; c.textAlign = 'right';
-  const rx = W - 110;
+  const en = amEN(); c.direction = en ? 'ltr' : 'rtl'; c.textAlign = en ? 'left' : 'right';
+  const rx = en ? 110 : W - 110;
   c.fillStyle = '#C6FF00'; c.font = '800 46px Cairo, system-ui, sans-serif';
-  c.fillText('تحليل التمرين من فيديو', rx, 160);
+  c.fillText(amL('تحليل التمرين من فيديو', 'Workout video analysis'), rx, 160);
   c.fillStyle = 'rgba(243,245,244,.6)'; c.font = '400 26px Cairo, system-ui, sans-serif';
-  c.fillText(new Date().toLocaleDateString('ar-EG'), rx, 205);
+  c.fillText(new Date().toLocaleDateString(en ? 'en-GB' : 'ar-EG'), rx, 205);
   /* الدرجة */
   const cx = W / 2, cy = 400, rad = 120;
   c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.strokeStyle = 'rgba(198,255,0,.18)'; c.lineWidth = 18; c.stroke();
@@ -704,40 +706,40 @@ function amReportCanvas(r) {
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 72px Cairo, system-ui, sans-serif';
   c.fillText(r.reliable ? String(r.score) : '—', cx, cy + 26);
   c.fillStyle = 'rgba(243,245,244,.6)'; c.font = '400 24px Cairo, system-ui, sans-serif';
-  c.fillText(r.reliable ? 'من 100' : 'يحتاج إلى مراجعة', cx, cy + 70);
+  c.fillText(r.reliable ? amL('من 100', 'out of 100') : amL('يحتاج إلى مراجعة', 'Needs review'), cx, cy + 70);
   /* الأرقام */
   const rows = [
-    ['التكرارات', String(r.reps.length)],
-    ['متوسط المدى', Math.round(r.romAvg * 100) + ' سم'],
-    ['سرعة الطلوع', amNum(r.vUp, 2) + ' م/ث'],
-    ['سرعة الهبوط', amNum(r.vDown, 2) + ' م/ث'],
-    ['زاوية الكوع', Math.round(r.elbowBottom) + '° → ' + Math.round(r.elbowTop) + '°'],
-    ['ميل البار عن الأفقي', amNum(r.tiltAvg, 1) + '°'],
-    ['خط الكتف عن الأفقي', amNum(r.shoulderAvg, 1) + '°']
+    [amL('التكرارات', 'Reps'), String(r.reps.length)],
+    [amL('متوسط المدى', 'Average range'), Math.round(r.romAvg * 100) + ' ' + AM_U.cm()],
+    [amL('سرعة الصعود', 'Lifting speed'), amNum(r.vUp, 2) + ' ' + AM_U.ms()],
+    [amL('سرعة الهبوط', 'Lowering speed'), amNum(r.vDown, 2) + ' ' + AM_U.ms()],
+    [amL('زاوية الكوع', 'Elbow angle'), Math.round(r.elbowBottom) + '° → ' + Math.round(r.elbowTop) + '°'],
+    [amL('ميل البار عن الأفقي', 'Bar tilt from level'), amNum(r.tiltAvg, 1) + '°'],
+    [amL('خط الكتف عن الأفقي', 'Shoulder line from level'), amNum(r.shoulderAvg, 1) + '°']
   ];
   let y = 620;
-  c.textAlign = 'right';
+  const kx = en ? 110 : W - 110, vx = en ? W - 110 : 110, ka = en ? 'left' : 'right', va = en ? 'right' : 'left';
   rows.forEach(([k, v]) => {
     c.fillStyle = 'rgba(243,245,244,.6)'; c.font = '400 30px Cairo, system-ui, sans-serif';
-    c.fillText(k, W - 110, y);
+    c.textAlign = ka; c.fillText(k, kx, y);
     c.fillStyle = '#fff'; c.font = '700 30px Cairo, system-ui, sans-serif';
-    c.textAlign = 'left'; c.fillText(v, 110, y); c.textAlign = 'right';
+    c.textAlign = va; c.fillText(v, vx, y);
     c.strokeStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.moveTo(110, y + 18); c.lineTo(W - 110, y + 18); c.stroke();
     y += 78;
   });
   c.fillStyle = 'rgba(243,245,244,.45)'; c.font = '400 22px Cairo, system-ui, sans-serif';
-  c.textAlign = 'right';
-  c.fillText('القياس من خط الرسغين لا من البار نفسه · المسافات على أساس طول الجذع 0.50 م', W - 110, H - 120);
+  c.textAlign = ka;
+  c.fillText(amL('القياس من خط الرسغين لا من البار نفسه · المسافات على أساس طول الجذع 0.50 م', 'Measured from the wrist line, not the bar · distances based on a 0.50 m torso'), rx, H - 120);
   return cv;
 }
 
 async function amExportImage(r, note) {
   const cv = amReportCanvas(r);
   const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
-  if (!blob) { note.textContent = 'تعذّر إنشاء الصورة.'; return; }
+  if (!blob) { note.textContent = amL('تعذّر إنشاء الصورة.', 'Could not create the image.'); return; }
   const file = new File([blob], 'adam-analysis.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'تحليل التمرين' }); note.textContent = 'تم فتح قائمة المشاركة — احفظ الصورة من هناك.'; return; }
+    try { await navigator.share({ files: [file], title: amL('تحليل التمرين', 'Workout analysis') }); note.textContent = amL('فُتحت قائمة المشاركة، فاحفظ الصورة من هناك.', 'The share menu is open. Save the image from there.'); return; }
     catch (e) { /* المستخدم قفل */ }
   }
   const url = URL.createObjectURL(blob);
@@ -745,7 +747,7 @@ async function amExportImage(r, note) {
   a.href = url; a.download = 'adam-analysis.png';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  note.textContent = 'تم تنزيل صورة التقرير.';
+  note.textContent = amL('تم تنزيل صورة التقرير.', 'Report image downloaded.');
 }
 
 function amVideoSupported() {
@@ -771,7 +773,7 @@ function amWire(res, r) {
   if (vbtn && !amVideoSupported()) {
     vbtn.disabled = true;
     vbtn.classList.add('off');
-    if (note) note.textContent = 'تصدير الفيديو غير مدعوم على هذا المتصفح — استخدم صورة التقرير أو سجّل الشاشة.';
+    if (note) note.textContent = amL('تصدير الفيديو غير مدعوم على هذا المتصفح. استخدم صورة التقرير أو سجّل الشاشة.', 'Video export is not supported in this browser. Use the report image or record the screen.');
   }
   const det = res.querySelector('#am-rep-detail');
   res.addEventListener('click', e => {
@@ -780,11 +782,11 @@ function amWire(res, r) {
     if (e.target.closest('[data-am-close-rep]')) { det.hidden = true; det.innerHTML = ''; return; }
     if (e.target.closest('[data-am-save]')) {
       const out = amSaveResult(r);
-      if (note) note.textContent = out.ok ? 'تم الحفظ على هذا الجهاز.' : out.msg;
+      if (note) note.textContent = out.ok ? amL('تم الحفظ على هذا الجهاز.', 'Saved on this device.') : out.msg;
       return;
     }
-    if (e.target.closest('[data-am-image]')) { if (note) note.textContent = 'جارٍ تجهيز الصورة…'; amExportImage(r, note || { textContent: '' }); return; }
-    if (e.target.closest('[data-am-video]')) { if (note) note.textContent = 'تصدير الفيديو غير مدعوم على هذا المتصفح بعد.'; return; }
+    if (e.target.closest('[data-am-image]')) { if (note) note.textContent = amL('جارٍ تجهيز الصورة…', 'Preparing the image…'); amExportImage(r, note || { textContent: '' }); return; }
+    if (e.target.closest('[data-am-video]')) { if (note) note.textContent = amL('تصدير الفيديو غير مدعوم على هذا المتصفح بعد.', 'Video export is not supported in this browser yet.'); return; }
   });
 }
 
@@ -814,7 +816,9 @@ function amModeChip() {
   const exit = bar.querySelector('.preview-exit, .cpv-exit');
   if (!note || !exit) return;
   const full = note.textContent || '';
-  const short = /شخصي/.test(full) ? 'شخصي' : /معاينة/.test(full) ? 'معاينة' : /عميل/.test(full) ? 'عميل' : /مدرب/.test(full) ? 'مدرب' : 'وضع';
+  const short = amEN()
+    ? (/personal/i.test(full) ? 'Personal' : /preview/i.test(full) ? 'Preview' : /client/i.test(full) ? 'Client' : /coach/i.test(full) ? 'Coach' : 'Mode')
+    : (/شخصي/.test(full) ? 'شخصي' : /معاينة/.test(full) ? 'معاينة' : /عميل/.test(full) ? 'عميل' : /مدرب/.test(full) ? 'مدرب' : 'وضع');
   bar.classList.add('am-mchip');
   const lab = amEl('span', 'am-mchip-lab', short);
   bar.appendChild(lab);
@@ -823,8 +827,8 @@ function amModeChip() {
   bar.addEventListener('click', ev => {
     ev.stopPropagation();
     if (pop) return closePop();
-    pop = amEl('div', 'am-mpop', `<b>${full}</b><button type="button" class="am-mpop-x">العودة إلى حساب العمل</button>`);
-    pop.dir = 'rtl';
+    pop = amEl('div', 'am-mpop', `<b>${full}</b><button type="button" class="am-mpop-x">${amL('العودة إلى حساب العمل', 'Back to work account')}</button>`);
+    pop.dir = amEN() ? 'ltr' : 'rtl';
     document.body.appendChild(pop);
     const r = bar.getBoundingClientRect();
     pop.style.left = Math.max(8, r.left) + 'px';
