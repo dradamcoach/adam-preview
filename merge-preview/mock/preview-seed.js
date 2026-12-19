@@ -31,3 +31,24 @@
     }
   window.__seed=s;
 })();
+
+/* preview only: ?amdemo=1 opens the video-analysis sheet with a sample result (no real video) */
+(function () {
+  if (!/[?&]amdemo=1/.test(location.search)) return;
+  var mk = function (n, v) { return { n: n, vUp: v, vDown: v * 0.8, tUp: 0.9, tDown: 1.2, rom: 0.42, tilt: 2.1, elbowTop: 162, elbowBottom: 78, shoulder: 1.4, barShoulder: 0.06, iStart: 0, iEnd: 1, iTop: 0, iBottom: 1 }; };
+  var reps = [mk(1, 0.52), mk(2, 0.5), mk(3, 0.47), mk(4, 0.45)];
+  var fake = { ok: true, reliable: true, score: 84, reps: reps, fullStretch: 4, romAvg: 0.42, vUp: 0.485, vDown: 0.39, dropPct: 13.5, frames: 180, elbowTop: 162, elbowBottom: 78, tiltAvg: 2.1, tiltSd: 0.6, barShoulderAvg: 0.06, shoulderAvg: 1.4, allFrames: [], videoDur: 14, videoUrl: '' };
+  var tries = 0;
+  var t = setInterval(function () {
+    tries++;
+    if (window.ADAM_ANALYSIS && document.querySelector('#adam-v2')) {
+      clearInterval(t);
+      setTimeout(function () {
+        var host = window.ADAM_ANALYSIS.open({});
+        var res = host.querySelector('.am-res'); host.querySelector('.am-intro').hidden = /[?&]amintro=1/.test(location.search) ? false : true;
+        if (!/[?&]amintro=1/.test(location.search)) { res.hidden = false; res.innerHTML = window.ADAM_ANALYSIS.report(fake); window.ADAM_ANALYSIS.wire(res, fake); }
+      }, 1500);
+    }
+    if (tries > 60) clearInterval(t);
+  }, 500);
+})();
