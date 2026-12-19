@@ -6446,12 +6446,7 @@ Object.keys(DRILL_EQUIPMENT).forEach(function (key) {
 
 
 /* الموقع يفتح بالإنجليزي، ومن يختار العربي تُحفظ لغته */
-/* ?lang=ar|en في الرابط (مثل رابط تأكيد البريد الذي قد يُفتح في متصفح آخر) يغلب ويُحفظ */
-let lang = (function () {
-  const q = (location.search.match(/[?&]lang=(ar|en)\b/) || [])[1];
-  if (q) { try { localStorage.setItem('adam-lang', q); } catch (e) { /* وضع التصفح الخاص */ } return q; }
-  try { return localStorage.getItem('adam-lang') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; }
-})();
+let lang = localStorage.getItem('adam-lang') === 'ar' ? 'ar' : 'en';
 
 function t(key) {
   return (TEXT[lang] && TEXT[lang][key]) || key;
@@ -6547,7 +6542,7 @@ function applyLanguage() {
 
 langButton.addEventListener('click', function () {
   lang = (lang === 'ar') ? 'en' : 'ar';
-  try { localStorage.setItem('adam-lang', lang); } catch (e) { /* وضع التصفح الخاص */ }
+  localStorage.setItem('adam-lang', lang);
   fillSportSelect(document.getElementById('new-sport'), true);
 applyLanguage();
   storyCardPaint();
@@ -7833,8 +7828,6 @@ function problemText(error) {
   return t('problem_generic');
 }
 
-/* تبديل اللغة والصفحة الرئيسية مخفية يترك بطاقاتها (الأسئلة الشائعة…) باللغة القديمة؛ نعيد رسمها عند ظهورها */
-var welcomeLangDirty = false;
 function showScreen(screen) {
   if (accountPauseEmail && auth.currentUser && screen.id !== 'account-paused-screen') screen = document.getElementById('account-paused-screen');
   const shownId = (screen && screen.id) || '';
@@ -7848,11 +7841,6 @@ function showScreen(screen) {
     if (s) s.classList.add('hidden');
   });
   screen.classList.remove('hidden');
-  if (screen === welcomeScreen && welcomeLangDirty) {
-    welcomeLangDirty = false;
-    [function () { renderWelcomePillarDetail(currentWelcomePillar); }, renderWelcomeFaq, renderAudienceDeck, fillProviderApplySpecialtySelect]
-      .forEach(function (fn) { try { fn(); } catch (e) { /* اختياري */ } });
-  }
   if (screen && screen.id === 'injury-screen') injuryMapAttach();
   if (previewMode && screen !== clientScreen) { previewMode = false; personalMode = false; paintPreviewBar(); }
   paintNotifBell(screen);
@@ -8689,18 +8677,6 @@ async function routeUser(user) {
     startNotifListener(email);
     if (verifyPending(user, clientData)) verifySoftStart(user);
     else renderVerifyBanner(null);
-
-    /* حساب الشركة (جيم / نادٍ / متجر) ليس عميلًا: لا يظهر له استبيان العميل.
-       لوحة الشركة (company-store.js) تفتح فوق الصفحة الرئيسية */
-    if (!clientData) {
-      let isCompany = false;
-      try {
-        const cs = await withReadTimeout(getDoc(doc(db, 'companies', email)), 15000);
-        isCompany = !!(cs && cs.exists() && cs.data().active === true);
-      } catch (e) { isCompany = false; }
-      if (mySeq !== routeSeq) return;
-      if (isCompany) { showScreen(welcomeScreen); return; }
-    }
 
     if (!clientData || !clientData.onboarded) {
       onboardingEmail = email;
@@ -25095,8 +25071,6 @@ function refreshAll() {
     loadWelcomeStories();
     loadWelcomeTrustStat();
     fillProviderApplySpecialtySelect();
-  } else {
-    welcomeLangDirty = true;
   }
   if (!calculatorsScreen.classList.contains('hidden')) fillCalcSelects();
   /* الشريط السفلي بيفضل ظاهر فوق شاشة «تقدّمي» كمان، فنعيد كتابته بأي شاشة هو ظاهر عليها */
@@ -26226,7 +26200,7 @@ async function loadWelcomeTeamPreview() {
     const snapshot = await getDocs(collection(db, 'providerPublic'));
     providers = snapshot.docs
       .map(function (item) { return Object.assign({ email: item.id }, item.data()); })
-      .filter(function (p) { return p.name && providerSpecialties(p).length && !hideTestProviderFromMe(p); })
+      .filter(function (p) { return p.name && providerSpecialties(p).length; })
       .slice(0, 8);
   } catch (error) {
     providers = [];
@@ -29673,7 +29647,7 @@ async function loadReferrerOptions() {
   if (refProviders.length) return refProviders;
   try {
     const snapshot = await getDocs(collection(db, 'providers'));
-    refProviders = snapshot.docs.map(providerFromDoc).filter(function (p) { return !hideTestProviderFromMe(p); });
+    refProviders = snapshot.docs.map(providerFromDoc);
   } catch (error) {
     refProviders = [];
   }
@@ -30192,22 +30166,6 @@ function isLegacyCoachAccount() {
  * أي حد يمنح نفسه الصلاحية دي — بس صاحب المنصة أو عضو إداري موجود
  * فعلاً يقدر يحطها لغيره
  */
-/* حسابات التجربة (اسم يبدأ بـ TEST أو Audit أو تجربة) لا تظهر للمستخدمين الحقيقيين في قوائم المتخصصين.
-   يراها المدير، وحسابات التجربة من نفس البريد (مثل name+client يرى name+physio) */
-function isTestProviderName(name) {
-  return /^\s*(test|audit|تجربة|تجربه)(?=$|[\s\d_.\-])/i.test(String(name || ''));
-}
-function mailBase(email) {
-  const e = String(email || '').toLowerCase(); const at = e.indexOf('@');
-  return at < 0 ? e : e.slice(0, at).split('+')[0] + e.slice(at);
-}
-function hideTestProviderFromMe(p) {
-  if (!p || !isTestProviderName(p.name)) return false;
-  try { if (isFullAdminAccount()) return false; } catch (e) { /* تجاهل */ }
-  const me = (auth && auth.currentUser && auth.currentUser.email) || '';
-  return !(me && mailBase(me) === mailBase(p.email));
-}
-
 function isFullAdminAccount() {
   if (coachPreviewOn) return false;
   return isLegacyCoachAccount() || !!(currentProviderData && currentProviderData.isAdminTeam);
@@ -33568,7 +33526,7 @@ async function loadTeamPicker(prefillTeam) {
 
   try {
     const snapshot = await getDocs(collection(db, 'providers'));
-    teamProviders = snapshot.docs.map(providerFromDoc).filter(function (p) { return !hideTestProviderFromMe(p); });
+    teamProviders = snapshot.docs.map(providerFromDoc);
 
     await fetchAllProviderReviews();
 
@@ -37819,7 +37777,7 @@ function renderVerifyBanner(user) {
 }
 
 function verifyContinueUrl() {
-  return location.href.split('#')[0].split('?')[0] + '?lang=' + lang;
+  return location.href.split('#')[0].split('?')[0];
 }
 
 async function sendVerifyMail(user, message) {
