@@ -35463,7 +35463,7 @@ function renderProgressSummary() {
   h.textContent = (clientEmail && progressTargetEmail === clientEmail) ? sqL('تقدّمي', 'My progress') : sqL('تقدّم العميل', 'Client progress');
   const chips = document.createElement('div');
   chips.className = 'pg-sum-chips';
-  [[7, sqL('أسبوع', 'Week')], [28, sqL('شهر', 'Month')], [84, sqL('3 شهور', '3 months')]].forEach(function (c) {
+  [[7, sqL('أسبوع', 'Week')], [28, sqL('شهر', 'Month')], [84, sqL('3 أشهر', '3 months')]].forEach(function (c) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pg-chip' + (progressSpan === c[0] ? ' on' : '');
@@ -35498,7 +35498,7 @@ function renderProgressSummary() {
   });
   const stats = document.createElement('div');
   stats.className = 'pg-sum-stats';
-  [[rows.length, sqL('جلسة', 'sessions')], [pgFmtKg(vol), sqL('حجم الشغل', 'total volume')], [sets, sqL('مجموعة', 'sets')]].forEach(function (x) {
+  [[rows.length, sqL('جلسة', 'sessions')], [pgFmtKg(vol), sqL('حجم التمرين', 'total volume')], [sets, sqL('مجموعة', 'sets')]].forEach(function (x) {
     const d = document.createElement('div');
     const b = document.createElement('b'); b.textContent = String(x[0]);
     const sp = document.createElement('span'); sp.textContent = x[1];
@@ -35524,7 +35524,7 @@ function renderProgressSummary() {
   const chart = document.createElement('div');
   chart.className = 'pg-sum-chart';
   chart.setAttribute('role', 'img');
-  chart.setAttribute('aria-label', sqL('حجم الشغل', 'Training volume'));
+  chart.setAttribute('aria-label', sqL('حجم التمرين', 'Training volume'));
   bars.forEach(function (b) {
     const col = document.createElement('div');
     col.className = 'pg-bar' + (b.v ? '' : ' zero');
@@ -35538,7 +35538,7 @@ function renderProgressSummary() {
   });
   const cap = document.createElement('p');
   cap.className = 'pg-sum-cap';
-  cap.textContent = progressSpan === 7 ? sqL('حجم الشغل كل يوم (كجم)', 'Volume per day (kg)') : sqL('حجم الشغل كل أسبوع (كجم)، بتاريخ بداية الأسبوع', 'Volume per week (kg), by week start date');
+  cap.textContent = progressSpan === 7 ? sqL('حجم التمرين لكل يوم (كجم)', 'Volume per day (kg)') : sqL('حجم التمرين لكل أسبوع (كجم)، بتاريخ بداية الأسبوع', 'Volume per week (kg), by week start date');
   box.append(chart, cap);
 
   /* أحسن رفعة */
@@ -35624,10 +35624,10 @@ function showWorkoutDone(entry) {
   if (entry.vol) {
     const v = document.createElement('p');
     v.className = 'wd-vol';
-    v.textContent = sqL('حجم الشغل اليوم: ', 'Today’s volume: ') + pgFmtKg(entry.vol);
+    v.textContent = sqL('حجم التمرين اليوم: ', 'Today’s volume: ') + pgFmtKg(entry.vol);
     const why = document.createElement('p');
     why.className = 'hint-text wd-why';
-    why.textContent = sqL('حجم الشغل = الوزن × عدد التكرارات في كل مجموعة. زيادته تدريجيًا من أسبوع لآخر علامة على أنك تتقدّم.', 'Volume = weight × reps for every set. Raising it little by little week to week shows you are progressing.');
+    why.textContent = sqL('حجم التمرين = الوزن × عدد التكرارات في كل مجموعة. وزيادته تدريجيًا من أسبوع إلى آخر علامة على تقدّمك.', 'Volume = weight × reps for every set. Raising it little by little week to week shows you are progressing.');
     card.append(v, why);
   }
   const row = document.createElement('div');
@@ -35636,6 +35636,7 @@ function showWorkoutDone(entry) {
   const onKey = function (e) { if (e.key === 'Escape') close(); };
   const go = document.createElement('button');
   go.type = 'button';
+  go.className = 'wd-go';
   go.textContent = sqL('شاهد تقدّمك', 'See your progress');
   go.addEventListener('click', function () { close(); const b = document.getElementById('open-progress-btn'); if (b) b.click(); });
   const ok = document.createElement('button');
