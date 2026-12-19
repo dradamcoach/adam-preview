@@ -47,7 +47,7 @@ import { SWIM_PRESETS, RUN_PRESETS, TIMED_PRESETS } from './library/plan-presets
 import { PLAN_COMPONENTS, PLAN_PERIOD_TYPES, PLAN_WEEK_TYPES, PLAN_LOAD_LEVELS, PLAN_ITEM_KINDS, PLAN_BASES, PLAN_REST_TYPES, PLAN_WOD_FORMATS, PLAN_STROKES, TRACK_DISTANCES, SWIM_DISTANCES } from './library/plan-defs.js';
 import { TEST_CATEGORIES, TEST_RATINGS, TEST_UNITS, EQUIP_CATEGORIES, TACTIC_KINDS, RULE_SECTIONS } from './library/hub-defs.js';
 /* سجل جلسات التمرين ومؤقت الجلسة (من v6) */
-import { makeSession, appendSession, patchSession, formatClock, muscleKey as sessMuscleKey, weekVolume, exerciseVolume, topWeight, appMuscleKey } from './adam-progress.js';
+import { makeSession, appendSession, patchSession, formatClock, muscleKey as sessMuscleKey, weekVolume as sessWeekVolume, exerciseVolume as sessExVolume, topWeight as sessTopWeight, appMuscleKey as sessAppMuscleKey } from './adam-progress.js';
 
 /* ============================================================
    حارس الكتابة في قاعدة البيانات
@@ -35446,7 +35446,7 @@ function pgExName(ex) {
 }
 
 function pgMuscleName(key) {
-  const k = MUSCLES[key] ? key : appMuscleKey(key);
+  const k = MUSCLES[key] ? key : sessAppMuscleKey(key);
   const m = MUSCLES[k];
   return m ? (lang === 'en' ? m.en : m.ar) : '';
 }
@@ -35492,7 +35492,7 @@ function renderProgressSummary() {
     vol += Number(r.vol) || 0;
     sets += Number(r.sets) || 0;
     (Array.isArray(r.ex) ? r.ex : []).forEach(function (ex) {
-      const w = topWeight(ex.s || []);
+      const w = sessTopWeight(ex.s || []);
       if (w > 0 && (!best || w > best.w)) best = { w: w, ex: ex };
     });
   });
@@ -35508,7 +35508,7 @@ function renderProgressSummary() {
   box.appendChild(stats);
 
   /* رسم حجم الشغل: يومي للأسبوع، أسبوعي للشهر و3 شهور */
-  const daily = weekVolume(progressSessions, todayStamp, progressSpan === 7 ? 7 : (progressSpan === 30 ? 28 : 84));
+  const daily = sessWeekVolume(progressSessions, todayStamp, progressSpan === 7 ? 7 : (progressSpan === 30 ? 28 : 84));
   let bars = [];
   if (progressSpan === 7) {
     const dn = lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
@@ -35564,7 +35564,7 @@ function renderProgressSummary() {
       const pm = entry && (Array.isArray(entry.primaryMuscles) ? entry.primaryMuscles[0] : entry.primaryMuscles);
       const name = pm ? pgMuscleName(String(pm).split(',')[0].trim()) : '';
       if (!name) return;
-      const v = exerciseVolume(ex.s || []) || (ex.s || []).length;
+      const v = sessExVolume(ex.s || []) || (ex.s || []).length;
       split[name] = (split[name] || 0) + v;
       splitTotal += v;
     });
