@@ -4,7 +4,15 @@
   if(P.get('ios')==='1'){window.Capacitor={getPlatform:function(){return'ios';},isNativePlatform:function(){return true;},Plugins:{}};}
   try{ if(P.get('lang')) localStorage.setItem('adam-lang',P.get('lang')); }catch(x){}
   var s={};
-  if(e){
+  if(e && P.get('coach')){
+    s['providers/'+e]={email:e,name:'مدرب تجريبي',specialty:'coach',specialties:['coach'],approved:true};
+    var now=Date.now(), iso=function(d){return new Date(now-d*86400000).toISOString();};
+    var st=function(d){var x=new Date(now-d*86400000);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+    [['sara@demo.test','سارة محمود',0,1,'female'],['omar@demo.test','عمر خالد',2,null,'male'],['mona@demo.test','منى علي',5,6,'female'],['karim@demo.test','كريم حسن',12,15,'male'],['youssef@demo.test','يوسف سمير',null,null,'male']].forEach(function(c){
+      s['clients/'+c[0]]={email:c[0],name:c[1],coachEmail:e,onboarded:true,gender:c[4],sport:'football',createdAt:'2026-11-20',lastActiveAt:c[2]==null?'':iso(c[2])};
+      if(c[3]!=null) s['progress/'+c[0]]={sessions:[{id:'ss1',date:st(c[3]),vol:3000,sets:9,ex:[],dur:2400}]};
+    });
+  } else if(e){
     s['clients/'+e]={email:e,name:P.get('name')||'أحمد العناني',onboarded:true,gender:(P.get('g')==='f'?'female':'male'),sport:'football',goal:'muscle',lang:P.get('lang')||'ar',trialStartedAt:null,createdAt:'2026-12-01'};
     if(P.get('full')){
       s['workouts/'+e]={week:[{name:'صدر وكتف',sections:{main:[{name:'Bench Press',en:'Bench Press',sets:4,reps:'10'},{name:'Shoulder Press',en:'Shoulder Press',sets:3,reps:'12'}]}},{},{},{},{},{},{}]};
