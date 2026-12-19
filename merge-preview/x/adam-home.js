@@ -399,7 +399,7 @@ document.addEventListener('click', function (e) {
 
 /* تحليل التمرين من فيديو: تحميل الموديول بعد ما الصفحة تخلص (مش على أول رسم) */
 (function () {
-  function amBoot() { import("./adam-analysis.js?v=18").catch(function () {}); }
+  function amBoot() { import("./adam-analysis.js?v=21").catch(function () {}); }
   if (document.readyState === "complete") setTimeout(amBoot, 0);
   else window.addEventListener("load", function () { setTimeout(amBoot, 0); });
 })();
