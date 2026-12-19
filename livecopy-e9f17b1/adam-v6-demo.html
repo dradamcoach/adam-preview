@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ADAM+ — الشكل الجديد</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="adam-v6.css">
+<style>
+  html,body{margin:0;padding:0;background:#050b11}
+  #app{min-height:100vh}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="adam-v6.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  var s = q.get('s') || 'home';
+  var nav = q.get('nav') || (s === 'home' ? 'today' : 'train');
+  var lang = q.get('lang') || 'ar';
+  var sex = q.get('sex') || 'm';
+  var pick = q.get('pick');
+  var data = { lang: lang, sex: sex };
+  var grid = parseInt(q.get('grid') || '16', 10);
+  if (grid === 18) data.grid = 18;
+  if (pick) data.picked = pick.split(',').filter(Boolean);
+  var spick = q.get('spick'); if (spick) data.sports = spick.split(',').filter(Boolean);
+  var eqpick = q.get('eqpick'); if (eqpick) data.tools = eqpick.split(',').filter(Boolean);
+  window.AdamV6.mount(document.getElementById('app'), { screen: s, nav: nav, status: true, data: data });
+  var sc = parseInt(q.get('scroll') || '0', 10);
+  if (sc) setTimeout(function () { var b = document.querySelector('.v6-body'); if (b) b.scrollTop = sc; }, 700);
+</script>
+</body>
+</html>

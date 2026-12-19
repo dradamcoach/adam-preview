@@ -1,0 +1,498 @@
+/* ============================================================
+   ADAM+ v6 — ستايل شاشات الخطة والمكتبة والحاسبات
+   ملف مستقل بيكمّل adam-v6.css: نفس المتغيرات والهوية، وكل
+   الكلاسات بادئتها p6- عشان مفيش تعارض مع أي حاجة موجودة.
+   ============================================================ */
+
+/* ---------- الحقول ---------- */
+.p6-field{display:block;margin:0 0 10px;min-width:0}
+.p6-field > span{display:block;font-size:12px;color:var(--v6-mut);margin-bottom:6px;font-weight:500}
+.p6-in{
+  width:100%;background:rgba(255,255,255,.05);border:1px solid var(--v6-line2);
+  border-radius:12px;color:var(--v6-txt);font:inherit;font-size:14px;line-height:1.4;
+  padding:11px 12px;outline:none;color-scheme:dark;-webkit-appearance:none;appearance:none;
+  transition:border-color .15s,background .15s;
+}
+.p6-in::placeholder{color:var(--v6-mut2)}
+.p6-in:focus{border-color:rgba(51,224,124,.45);background:rgba(51,224,124,.06)}
+.p6-in:disabled{opacity:.6}
+.p6-ta{resize:vertical;min-height:52px;line-height:1.6}
+.p6-sel{
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa8b6' stroke-width='2' stroke-linecap='round'><path d='M6 9.5 12 15.5 18 9.5'/></svg>");
+  background-repeat:no-repeat;background-position:left 10px center;background-size:14px;padding-left:30px;
+}
+.p6-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.p6-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.p6-sub{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--v6-mut)}
+.p6-mt{margin-top:8px}
+
+/* ---------- شرائح ---------- */
+.p6-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+.p6-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;
+  font-size:12.5px;font-weight:600;color:#a9c0cb;background:rgba(255,255,255,.045);
+  border:1px solid var(--v6-line2);
+}
+.p6-chip.on{background:rgba(51,224,124,.16);color:#d6f7e6;border-color:rgba(51,224,124,.45)}
+.p6-chip i{display:inline-flex}
+.p6-chip i .v6-ico{width:11px;height:11px;stroke-width:2.6;opacity:.8}
+.p6-dist{margin:6px 0 8px}
+
+/* ---------- أزرار ---------- */
+.p6-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.p6-actions .v6-btn{flex:1 1 auto;min-width:0}
+.p6-print{margin:0 0 12px}
+.p6-primary{background:linear-gradient(180deg,#3ce884,#1fbb63);color:#06251a;border-color:transparent;font-weight:800}
+.p6-danger{color:#ffb3b3;border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.08)}
+
+/* ---------- شريط الحفظ ---------- */
+.p6-savebar{display:flex;flex-direction:column;gap:10px}
+.p6-sb-state{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--v6-mut)}
+.p6-sb-state .v6-ico{width:16px;height:16px;color:var(--v6-green)}
+.p6-sb-state.is-dirty{color:#ffcf8a}
+.p6-sb-state.is-dirty .v6-ico{color:#ffb03a}
+
+/* ---------- تنبيه / رسائل / تحميل ---------- */
+.p6-notice{
+  display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border-radius:14px;margin:0 0 12px;
+  font-size:12.5px;line-height:1.65;background:rgba(255,176,58,.10);
+  border:1px solid rgba(255,176,58,.28);color:#f3d3a1;
+}
+.p6-notice .v6-ico{width:16px;height:16px;flex:0 0 auto;margin-top:2px;color:#ffb03a}
+.p6-msg{margin:10px 2px 0;font-size:12.5px;line-height:1.6;color:var(--v6-mut)}
+.p6-msg.is-error{color:#ffb3b3}
+.p6-msg.is-ok{color:#8fe7b6}
+.p6-loading{display:flex;align-items:center;gap:10px;color:var(--v6-mut);font-size:13px}
+.p6-spin{
+  width:16px;height:16px;border-radius:50%;flex:0 0 auto;
+  border:2px solid rgba(255,255,255,.18);border-top-color:var(--v6-green);
+  animation:p6spin .8s linear infinite;
+}
+@keyframes p6spin{to{transform:rotate(360deg)}}
+
+/* ---------- رسمة الحمل ---------- */
+.p6-chartbox{margin:2px 0 8px}
+.p6-chart{width:100%;height:auto;display:block;overflow:visible}
+.p6-bar-g{cursor:pointer}
+.p6-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--v6-mut)}
+.p6-leg{display:inline-flex;align-items:center;gap:5px}
+.p6-leg i{width:8px;height:8px;border-radius:3px;display:block}
+
+/* ---------- كارت "النهاردة" ---------- */
+.p6-now{padding:12px 14px}
+.p6-now-l{display:flex;align-items:center;gap:10px}
+.p6-now-l .v6-ico{width:20px;height:20px;color:var(--v6-green);flex:0 0 auto}
+.p6-now-l b{display:block;font-size:13.5px;font-weight:700;line-height:1.55}
+.p6-now-l small{display:block;font-size:12px;color:var(--v6-mut);margin-top:2px}
+
+/* ---------- الفترات ---------- */
+.p6-period{border-inline-start:3px solid var(--v6-line2);padding:0;overflow:hidden}
+.p6-period > summary{list-style:none}
+.p6-period > summary::-webkit-details-marker{display:none}
+.p6-period-sum{display:flex;flex-direction:column;gap:3px;padding:13px 14px;cursor:pointer}
+.p6-period-sum b{font-size:14.5px;font-weight:700}
+.p6-period-sum span{font-size:12px;color:var(--v6-mut);white-space:normal;line-height:1.6;display:block}
+.p6-period-b{padding:0 14px 14px}
+
+/* ---------- البلوك ---------- */
+.p6-block{margin:10px 0 0;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.07)}
+.p6-block-h{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-size:13px}
+.p6-block-h .v6-ico{width:15px;height:15px;color:var(--v6-mut2);flex:0 0 auto}
+.p6-block-h b{font-weight:700;line-height:1.5}
+
+/* ---------- الأسبوع ---------- */
+.p6-week{background:rgba(255,255,255,.03);border:1px solid var(--v6-line2);border-radius:14px;padding:10px;margin:8px 0}
+.p6-week.is-deload{background:rgba(147,165,189,.09)}
+.p6-week.is-flash{box-shadow:0 0 0 2px rgba(51,224,124,.55);transition:box-shadow .3s}
+.p6-week-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.p6-week-h b{font-size:13.5px;font-weight:700}
+.p6-dates{font-size:11.5px;color:var(--v6-mut);direction:ltr;margin-inline-start:auto;letter-spacing:.2px}
+.p6-pill{min-width:26px;text-align:center;font-size:11.5px;font-weight:800;color:#06251a;border-radius:8px;padding:3px 7px}
+
+/* ---------- سلايدر الحمل ---------- */
+.p6-load{
+  display:grid;grid-template-columns:1fr 62px;grid-template-areas:"r n" "l l";
+  gap:5px 8px;align-items:center;margin:0 0 8px;
+}
+.p6-load input[type=range]{grid-area:r;width:100%;height:22px;accent-color:var(--v6-green);background:none}
+.p6-num{
+  grid-area:n;width:100%;text-align:center;background:rgba(255,255,255,.05);
+  border:1px solid var(--v6-line2);border-radius:10px;color:var(--v6-txt);
+  font:inherit;font-size:13px;padding:6px 4px;outline:none;
+}
+.p6-loadlab{grid-area:l;font-size:11.5px;font-weight:600}
+
+/* ---------- شريط الأيام ---------- */
+.p6-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.p6-day{
+  display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 1px;min-width:0;
+  border-radius:10px;border:1px solid rgba(140,180,200,.18);background:rgba(255,255,255,.03);
+}
+.p6-day i{font-style:normal;font-size:10px;color:var(--v6-mut2)}
+.p6-day b{font-size:11.5px;font-weight:700;color:#dfeee8;line-height:1.3}
+.p6-day span{
+  font-size:8.5px;color:var(--v6-mut);max-width:100%;padding:0 2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.p6-day.has{background:rgba(51,224,124,.14);border-color:rgba(51,224,124,.40)}
+.p6-day.has span{color:#bfeed6}
+.p6-day.today{box-shadow:inset 0 0 0 1.5px rgba(51,224,124,.75)}
+.p6-week-meta{margin:8px 0 0;font-size:11.5px;color:var(--v6-mut2)}
+.p6-more{
+  display:flex;align-items:center;justify-content:center;gap:5px;width:100%;margin-top:8px;padding:8px;
+  border-radius:10px;font-size:12px;font-weight:600;color:#9fb6c2;
+  background:rgba(255,255,255,.03);border:1px dashed rgba(140,180,200,.22);
+}
+.p6-more .v6-ico{width:14px;height:14px}
+.p6-week-b{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)}
+
+/* ---------- بنك التمرينات ---------- */
+.p6-bank{padding:0}
+.p6-bank > summary{list-style:none}
+.p6-bank > summary::-webkit-details-marker{display:none}
+.p6-bank-sum{display:flex;align-items:center;gap:8px;padding:14px;cursor:pointer}
+.p6-bank-sum .v6-ico{width:17px;height:17px;color:var(--v6-green);flex:0 0 auto}
+.p6-bank-sum b{flex:1;font-size:14.5px;font-weight:700}
+.p6-bank-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;text-align:start;border-top:1px solid rgba(255,255,255,.06)}
+.p6-bank-t{flex:1;min-width:0}
+.p6-bank-t b{display:block;font-size:14px;font-weight:700;line-height:1.55}
+.p6-bank-t small{display:block;font-size:11.5px;color:var(--v6-mut);margin-top:1px}
+.p6-bank-go .v6-ico{width:15px;height:15px;color:var(--v6-mut2);transform:scaleX(-1)}
+
+/* ---------- بند التمرين ---------- */
+.p6-item{background:rgba(255,255,255,.035);border:1px solid var(--v6-line2);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.p6-item > summary{list-style:none}
+.p6-item > summary::-webkit-details-marker{display:none}
+.p6-item-sum{display:flex;gap:10px;padding:10px;cursor:pointer;align-items:flex-start}
+.p6-thumb{width:46px;height:46px;border-radius:11px;object-fit:cover;flex:0 0 auto;border:1px solid var(--v6-line2);background:#08131c}
+.p6-thumb-ph{display:flex;align-items:center;justify-content:center;color:#5bf0a0;font-weight:700;font-size:16px;background:rgba(51,224,124,.10)}
+.p6-item-t{flex:1;min-width:0}
+.p6-item-t b{display:block;font-size:14px;font-weight:700;line-height:1.55}
+.p6-item-t small{display:block;font-size:11.5px;color:var(--v6-mut);line-height:1.55;margin-top:2px}
+.p6-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.p6-tags i{
+  font-style:normal;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;
+  background:rgba(255,255,255,.06);border:1px solid var(--v6-line2);color:#b9cdd6;
+}
+.p6-tags i.comp{background:rgba(51,224,124,.12);border-color:rgba(51,224,124,.30);color:#a9ecc6}
+.p6-tags i.grp{background:rgba(74,168,255,.14);border-color:rgba(74,168,255,.32);color:#b6dcff}
+.p6-item-purpose{display:block;font-size:11px;color:var(--v6-mut2);margin-top:4px;line-height:1.5}
+.p6-item-b{padding:0 10px 12px;border-top:1px solid rgba(255,255,255,.06)}
+.p6-bigimg{width:100%;border-radius:12px;margin:8px 0;border:1px solid var(--v6-line2)}
+
+/* ---------- إضافة تمرين ---------- */
+.p6-addbox .v6-card-h{margin-bottom:6px}
+.p6-kindgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.p6-kind{
+  padding:9px 8px;border-radius:11px;font-size:12px;font-weight:600;color:#cfe3dc;
+  background:rgba(255,255,255,.045);border:1px solid var(--v6-line2);text-align:start;
+}
+.p6-kind:active{transform:translateY(1px)}
+
+/* ---------- مجموعات ---------- */
+.p6-group{border-color:rgba(74,168,255,.22)}
+
+/* ---------- هامش سفلي يساوي شريط التنقل الثابت ---------- */
+.p6-screen{padding-bottom:28px}
+.p6-datefmt{font-size:11.5px;font-weight:700;color:#9fe9c3;white-space:nowrap}
+
+/* ---------- مربعات النص ---------- */
+.p6-ta{min-height:0;line-height:1.7;resize:vertical}
+
+/* ---------- رسومات الحالات الفارغة ---------- */
+.p6-illus{display:block;width:100%;max-width:190px;height:auto;margin:0 auto 4px}
+.v6-empty{padding-top:18px}
+
+/* ---------- شريط تبويبات الحاسبات: يتقسم لصفوف بدل ما يتقص ---------- */
+.p6-calc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow:visible;padding:2px 0 12px}
+.p6-calc-tabs button{width:100%;min-width:0;padding:9px 6px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- القوالب ---------- */
+.p6-tpl .v6-card-h{align-items:flex-start}
+.p6-tpl .v6-card-h b{white-space:normal;line-height:1.5;overflow:visible;text-overflow:clip;flex:1 1 auto}
+.p6-tpl .v6-card-h .v6-tag{flex:0 0 auto;white-space:nowrap}
+.p6-tpl-t{display:block;unicode-bidi:isolate;text-overflow:clip;font-size:14.5px;font-weight:700;line-height:1.55;margin:0 0 5px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word}
+.p6-tpl-meta{margin:0 0 6px;font-size:11.5px;color:var(--v6-mut)}
+.p6-tpl-goal{
+  margin:0 0 8px;font-size:12px;color:#c6d8d1;line-height:1.65;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.p6-phases{display:flex;gap:3px;height:8px;border-radius:99px;overflow:hidden;margin:0 0 2px}
+.p6-phases i{display:block;height:100%}
+
+/* ---------- بحث المكتبة ---------- */
+.p6-search{
+  display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:14px;margin-bottom:10px;
+  background:rgba(255,255,255,.045);border:1px solid var(--v6-line2);
+}
+.p6-search .v6-ico{width:17px;height:17px;color:var(--v6-mut2);flex:0 0 auto}
+.p6-search .p6-in{border:0;background:none;padding:6px 0}
+
+/* ---------- تمرين جاهز ---------- */
+.p6-preset{display:block;width:100%;text-align:start;padding:12px 14px}
+.p6-preset b{display:block;font-size:14px;font-weight:700}
+.p6-preset small{display:block;font-size:11.5px;color:var(--v6-mut);margin-top:3px;line-height:1.5}
+
+/* ---------- مكتبتي ---------- */
+.p6-myex{cursor:pointer}
+.p6-myex-notes{
+  display:block;font-size:11px;color:var(--v6-mut2);margin-top:3px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.p6-del{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:32px;height:32px;
+  border-radius:10px;border:1px solid rgba(255,107,107,.28);background:rgba(255,107,107,.08);color:#ff9b9b;
+}
+.p6-del .v6-ico{width:15px;height:15px}
+.p6-addform{padding:0}
+.p6-addhead{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px;font-size:14px;font-weight:700}
+.p6-addhead span{display:flex;align-items:center;gap:8px}
+.p6-addhead .v6-ico{width:17px;height:17px;color:var(--v6-green)}
+.p6-formb{padding:0 14px 14px;border-top:1px solid rgba(255,255,255,.06)}
+.p6-formb > .p6-field:first-child{margin-top:12px}
+.p6-imgpick{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.p6-filelabel{position:relative;overflow:hidden;cursor:pointer}
+.p6-filelabel input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.p6-preview{position:relative;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--v6-line2)}
+.p6-preview img{width:100%;height:100%;object-fit:cover}
+.p6-preview .p6-del{position:absolute;top:2px;inset-inline-start:2px;width:22px;height:22px;border-radius:8px}
+
+/* ---------- الحاسبات ---------- */
+.p6-calc-tabs{padding-bottom:8px;margin-bottom:4px}
+.p6-res-line{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 0;border-top:1px solid rgba(255,255,255,.06);font-size:13px;
+}
+.p6-res-line:first-of-type{border-top:0}
+.p6-res-line span{color:var(--v6-mut)}
+.p6-res-line b{font-size:14px;font-weight:700;color:#eaf6f1;text-align:end}
+.p6-rmtable .p6-res-line span{direction:ltr;unicode-bidi:plaintext}
+
+/* ============================================================
+   البيت — أبسط شاشة في التطبيق
+   صورة كبيرة + سطر واحد + «صوّر» في النص + أربع مربعات صور.
+   كل الحاجات التانية (الشارت · الفترات · الأسابيع · الطباعة)
+   ورا مربع «برنامجي»، مش اتشالت.
+   ============================================================ */
+.p6-hero2{display:block;width:100%;padding:0;margin:0 0 10px;border:1px solid var(--v6-line2);
+  border-radius:24px;overflow:hidden;text-align:center;color:inherit;font:inherit;
+  background:linear-gradient(180deg,#0a1d18,#07130f)}
+.p6-hero2 .p6-h2art{display:block;width:100%;height:196px;padding-top:8px;box-sizing:border-box}
+.p6-hero2 .p6-h2art svg{display:block;width:100%;height:100%}
+.p6-hero2 .p6-h2line{display:block;padding:0 18px 18px;font-size:17.5px;font-weight:700;line-height:1.45;color:#eaf6f1}
+.p6-hero2 .p6-h2cta{display:inline-flex;margin:0 0 16px;padding:9px 18px;border-radius:999px;
+  background:linear-gradient(180deg,#3ce884,#1fbb63);color:#052a1a;font-size:13.5px;font-weight:700}
+.p6-hero2:active{transform:scale(.992)}
+.p6-hero2.is-static:active{transform:none}
+
+.p6-shot{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin:0 0 10px;
+  border-radius:22px;border:1.5px solid rgba(51,224,124,.34);text-align:start;color:inherit;font:inherit;
+  background:linear-gradient(120deg,rgba(21,74,56,.95),rgba(9,26,22,.95))}
+.p6-shot .p6-shot-art{flex:0 0 auto;width:62px;height:62px;display:block}
+.p6-shot .p6-shot-art svg{width:100%;height:100%}
+.p6-shot .p6-shot-t{min-width:0}
+.p6-shot .p6-shot-t b{display:block;font-size:22px;font-weight:700;line-height:1.15;color:#eafff4}
+.p6-shot .p6-shot-t small{display:block;margin-top:3px;font-size:12.5px;color:#9fc4b6}
+.p6-shot.on{border-color:#5bf0a0;box-shadow:0 0 0 1px rgba(91,240,160,.4),0 10px 26px rgba(35,200,120,.2)}
+.p6-shot:active{transform:scale(.992)}
+
+.p6-sheet{margin:0 0 10px;padding:14px}
+.p6-sheet-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.p6-sheet-h b{font-size:16px;font-weight:700}
+.p6-x{width:32px;height:32px;border-radius:50%;border:1px solid var(--v6-line2);background:rgba(255,255,255,.05);
+  display:flex;align-items:center;justify-content:center;color:#cfe3dc}
+.p6-x .v6-ico{width:15px;height:15px}
+.p6-shots{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.p6-shotk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px 10px;border-radius:18px;
+  background:rgba(255,255,255,.035);border:1px solid var(--v6-line2);color:#dfeee8;font:inherit}
+.p6-shotk .p6-sk-art{display:block;width:54px;height:54px}
+.p6-shotk .p6-sk-art svg{width:100%;height:100%}
+.p6-shotk b{font-size:13.5px;font-weight:700}
+.p6-shotk.on{border-color:rgba(51,224,124,.75);background:rgba(32,176,104,.18)}
+.p6-sheet-n{margin:0 0 12px;font-size:12.5px;line-height:1.55;color:var(--v6-mut);text-align:center}
+.p6-sheet .v6-btn[disabled]{opacity:.5}
+
+.p6-biggrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 6px}
+.p6-bigtile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px 14px;border-radius:22px;
+  background:var(--v6-card);border:1px solid var(--v6-line2);color:inherit;font:inherit}
+.p6-bigtile .p6-bt-art{display:block;width:86px;height:86px}
+.p6-bigtile .p6-bt-art svg{width:100%;height:100%}
+.p6-bigtile b{font-size:15.5px;font-weight:700;color:#eaf6f1}
+.p6-bigtile:active{transform:scale(.98)}
+.p6-sheet-why{margin:8px 0 0;font-size:12px;line-height:1.5;color:#8fb3a5;text-align:center}
+
+/* ============================================================
+   كارت الرحلة — نسخة (ب): شخصية ADAM بدل الأيقونة الخطية
+   ============================================================ */
+.p6j-list{display:flex;flex-direction:column;gap:10px}
+.p6j{padding:14px}
+.p6j-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.p6j-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.p6j-num{font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-.5px;color:#eaf6f1}
+.p6j-name{font-size:15px;font-weight:700;color:#dff0e9}
+.p6j-sub{font-size:12px;color:var(--v6-mut)}
+.p6j-art{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:120px;height:96px}
+.p6j-art svg{display:block}
+.p6j-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;
+  border-top:1px solid rgba(255,255,255,.07);padding-top:10px}
+.p6j-stats div{text-align:center}
+.p6j-stats b{display:block;font-size:15px;font-weight:700;color:#eaf6f1}
+.p6j-stats span{display:block;font-size:11.5px;color:var(--v6-mut);margin-top:2px}
+
+/* ===== برنامجي — الشاشة المبسطة: بطل واحد + 3 صفوف + «المزيد» ===== */
+.p6-hero2{padding:18px 16px 16px}
+.p6-h2-lab{font-size:11.5px;color:#8fb3a5}
+.p6-h2-big{margin:4px 0 2px;font-size:29px;font-weight:800;line-height:1.15;color:#eafff4}
+.p6-h2-meta{margin:0 0 12px;font-size:12.5px;line-height:1.6;color:var(--v6-mut)}
+.p6-h2-sub{margin:6px 0 14px;font-size:13px;line-height:1.65;color:var(--v6-mut)}
+.p6-h2-today{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:10px 12px;border-radius:14px;
+  background:rgba(51,224,124,.08);font-size:13px;color:#cfe9dd}
+.p6-h2-today .v6-ico{width:18px;height:18px;flex:0 0 auto;color:#5bf0a0}
+.p6-menu{padding:5px 6px}
+.p6-mrow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 10px;background:none;border:0;
+  border-radius:14px;text-align:start;color:inherit;font-family:inherit;cursor:pointer}
+.p6-mrow+.p6-mrow{border-top:1px solid rgba(255,255,255,.06)}
+.p6-mrow:active{background:rgba(255,255,255,.05)}
+.p6-mrow-i{display:grid;place-items:center;width:38px;height:38px;flex:0 0 auto;border-radius:12px;background:rgba(51,224,124,.12)}
+.p6-mrow-i .v6-ico{width:19px;height:19px;color:#5bf0a0}
+.p6-mrow-t{min-width:0;flex:1}
+.p6-mrow-t b{display:block;font-size:15px;font-weight:700;color:#eafff4}
+.p6-mrow-t small{display:block;margin-top:2px;font-size:12px;color:var(--v6-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p6-mrow-go .v6-ico{width:16px;height:16px;color:#6f8f9d;transform:scaleX(-1)}
+.p6-moreline{display:flex;align-items:center;gap:9px;width:100%;margin:10px 0 0;padding:12px 14px;border-radius:16px;
+  background:transparent;border:1px dashed rgba(255,255,255,.14);color:#9fc4b6;font-family:inherit;font-size:13px;cursor:pointer}
+.p6-moreline b{font-size:13.5px;color:#cfe9dd}
+.p6-moreline span{font-size:11.5px;color:#7fa294;margin-inline-start:auto;text-align:end}
+.p6-moreline .v6-ico{width:16px;height:16px}
+.p6-bank.is-plain{padding:8px}
+.p6-bank-sum2{display:flex;align-items:center;gap:9px;padding:6px 6px 8px;font-size:14px;color:#cfe9dd}
+.p6-chip-more{border-style:dashed;color:#9fc4b6}
+.p6-backdrop{position:fixed;inset:0;background:rgba(4,14,12,.58);z-index:60}
+.v6-card.p6-sheet-fixed{position:fixed;inset-inline:0;bottom:0;z-index:61;margin:0;border-radius:22px 22px 0 0;
+  padding:14px 14px calc(20px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto;
+  background:#0b1f1b;border:1px solid rgba(255,255,255,.09);border-bottom:0;
+  box-shadow:0 -18px 50px rgba(0,0,0,.45)}
+.p6-h2-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p6-h2-img{width:46px;height:46px;border-radius:13px;object-fit:cover;flex:0 0 auto;background:#0b1f1b}
+
+/* ===== برنامجي — أرضية واحدة، من غير كروت ===== */
+.p6-flat{padding:10px 0 0}
+.p6-big{font-size:92px;font-weight:800;line-height:1;padding-top:2px;color:#eafff4;letter-spacing:-.03em}
+.p6-bigsub{margin:8px 0 20px;font-size:14px;color:#9fc4b6}
+.p6-heroimg{margin:0 -16px;overflow:hidden;background:#0b1f1b}
+.p6-heroimg-i{display:block;width:100%;height:auto}
+.p6-todayline{margin:16px 0 0;font-size:18px;font-weight:700;line-height:1.35;color:#eafff4}
+.p6-screen .p6-cta{display:flex;align-items:center;gap:8px;margin:18px 0 4px;padding:0;width:auto;background:none;
+  border:0;color:#3ce884;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
+.p6-screen .p6-cta .v6-ico{width:15px;height:15px;transform:scaleX(-1)}
+.p6-screen .p6-cta:active{transform:scale(.995)}
+.p6-flatrows{margin-top:22px;border-bottom:1px solid rgba(255,255,255,.07)}
+.p6-lrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:17px 0;
+  background:none;border:0;border-top:1px solid rgba(255,255,255,.07);color:inherit;font-family:inherit;
+  text-align:start;cursor:pointer}
+.p6-lrow .p6-lt{min-width:0}
+.p6-lrow b{display:block;font-size:16px;font-weight:700;color:#eafff4}
+.p6-lrow small{display:block;margin-top:3px;font-size:12.5px;color:#7fa294;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p6-lrow .v6-ico{width:17px;height:17px;flex:0 0 auto;color:#4d6f64;transform:scaleX(-1)}
+.p6-dirty{display:flex;align-items:center;gap:9px;margin-top:18px;font-size:13px;color:#cfe9dd}
+.p6-dirty .v6-ico{width:16px;height:16px;color:#3ce884}
+.p6-screen .p6-dirty-save{margin-inline-start:auto;padding:8px 16px;border-radius:12px;border:0;background:#3ce884;
+  color:#04150f;font-weight:800;font-family:inherit;font-size:13px}
+.p6-sheet .p6-mrow-i{display:none}
+.p6-sheet .p6-mrow{padding:15px 4px}
+
+.p6-biglab{font-size:13px;font-weight:700;color:#7fa294;letter-spacing:.02em}
+
+/* تفاصيل حوالين البطل — نفس الأرضية */
+.p6-stats{display:flex;margin:0 0 20px;border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07)}
+.p6-stat{flex:1;padding:12px 0;text-align:center}
+.p6-stat+.p6-stat{border-inline-start:1px solid rgba(255,255,255,.07)}
+.p6-stat b{display:block;font-size:26px;font-weight:800;line-height:1.1;color:#eafff4}
+.p6-stat span{display:block;margin-top:4px;font-size:12px;color:#9fc4b6}
+.p6-dlist{margin-top:22px;border-top:1px solid rgba(255,255,255,.07)}
+.p6-drow{display:flex;align-items:center;gap:10px;width:100%;padding:13px 0;background:none;border:0;
+  border-bottom:1px solid rgba(255,255,255,.07);color:inherit;font-family:inherit;text-align:start;cursor:pointer}
+.p6-dd{width:34px;flex:0 0 auto;font-size:12px;font-weight:700;color:#7fa294}
+.p6-dn{width:26px;flex:0 0 auto;font-size:15px;font-weight:800;color:#cfe9dd}
+.p6-dt{flex:1;min-width:0;font-size:14px;color:#eafff4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p6-dnow{font-size:10.5px;font-weight:800;color:#04150f;background:#3ce884;padding:2px 7px;border-radius:99px}
+.p6-drow.is-today .p6-dt{font-weight:700}
+
+.p6-endpad{height:var(--v6-navh, 96px)}
+
+/* مكتبتي — تفاصيل التمرين على الأرضية */
+.p6-myex.is-open{background:rgba(60,232,132,.07)}
+.p6-myexd{padding:6px 0 4px}
+.p6-myd-t{margin:16px 0 4px;font-size:24px;font-weight:800;line-height:1.2;color:#eafff4}
+.p6-myd-m{margin:0;font-size:13px;color:#9fc4b6}
+.p6-myd-n{margin:10px 0 0;font-size:14px;line-height:1.6;color:#cfe9dd}
+.p6-myd-an{display:flex;align-items:center;gap:7px;margin:10px 0 0;font-size:12.5px;color:#9fc4b6}
+.p6-myd-an .v6-ico{width:15px;height:15px;color:#3ce884}
+.p6-myd-acts{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:16px 0 6px}
+.p6-myd-del,.p6-myd-x{background:none;border:0;font-family:inherit;font-size:13.5px;cursor:pointer}
+.p6-myd-del{color:#e07a7a}
+.p6-myd-x{color:#7fa294}
+
+/* ===== خريطة العضلات ===== */
+.mm-seg{display:flex;align-items:center;gap:6px;margin:0 0 12px}
+.mm-seg-x{flex:1}
+.mm-sb{padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.12);background:none;color:#9fc4b6;
+  font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.mm-sb.on{background:rgba(60,232,132,.14);border-color:rgba(60,232,132,.6);color:#eafff4}
+.mm-stage{position:relative;margin:0 -16px;background:#0a1a16}
+.mm-body{display:block;width:100%;height:auto}
+.mm-ov{position:absolute;inset:0}
+.mm-ov svg{display:block;width:100%;height:100%}
+.mm-ov path{fill:#3ce884;fill-opacity:.06;stroke:rgba(60,232,132,.28);stroke-width:1.4;cursor:pointer}
+.mm-ov path.on{fill:#3ce884;fill-opacity:.55;stroke:#a8ffce;stroke-width:2.6;
+  filter:drop-shadow(0 0 7px rgba(60,232,132,.8))}
+.mm-hint{margin:14px 0 10px;font-size:13px;line-height:1.6;color:#9fc4b6}
+.mm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mm-cell{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;background:none;border:0;
+  font-family:inherit;cursor:pointer}
+.mm-cell img{width:100%;height:64px;object-fit:cover;border-radius:10px;background:#0b1f1b}
+.mm-cell b{font-size:12px;font-weight:700;color:#cfe9dd;text-align:center;line-height:1.3}
+.mm-detail{padding:16px 0 4px}
+.mm-dt{margin:0;font-size:26px;font-weight:800;color:#eafff4}
+.mm-dn{margin:4px 0 0;font-size:12.5px;color:#7fa294}
+.mm-dc{margin:8px 0 0;font-size:13.5px;color:#9fc4b6}
+.mm-list{margin-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.mm-row{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.mm-thumb{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#0b1f1b}
+.mm-ph{display:grid;place-items:center;font-size:18px;font-weight:800;color:#4d6f64}
+.mm-rt{min-width:0}
+.mm-rt b{display:block;font-size:14px;font-weight:700;color:#eafff4}
+.mm-rt small{display:block;margin-top:2px;font-size:11.5px;color:#7fa294}
+
+/* شبكة التمارين: كارت = صورة + اسم عربي */
+.ex-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 10px;margin-top:6px}
+@media(min-width:720px){.ex-grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1080px){.ex-grid{grid-template-columns:repeat(4,1fr)}}
+.ex-card{display:block;padding:0;background:none;border:0;font-family:inherit;text-align:start;cursor:pointer}
+.ex-card-img{display:block;position:relative;aspect-ratio:3/2;overflow:hidden;border-radius:14px;background:#0a1a22;
+  border:1px solid rgba(255,255,255,.10)}
+.ex-card-im{display:block;width:100%;height:100%;object-fit:cover}
+.ex-card-im::after,.ex-card-img::after{z-index:1}
+.ex-ph{display:grid;place-items:center;width:100%;height:100%;font-size:24px;font-weight:800;color:#3f5f55}
+.ex-card b{display:block;margin-top:7px;font-size:14.5px;font-weight:600;line-height:1.7;color:#eef7f4}
+.ex-card:active .ex-card-img{transform:scale(.985)}
+
+/* إخفاء شريط العنوان الإنجليزي المطبوع على الصورة — من غير قص للصورة */
+.ex-card-img::after{content:'';position:absolute;inset:0 0 auto 0;height:27%;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,#050b11 0%,#050b11 62%,rgba(5,11,17,0) 100%)}
+.ex-grid{padding-bottom:calc(var(--v6-navh,76px) + 26px)}
+.p6-screen .v6-chips{margin-inline:0;padding-inline:32px;scroll-padding-inline:32px}
+
+/* صندوق بديل بنفس مقاس الصورة لو التمرين مالوش صورة */
+.ex-ph{display:grid;place-items:center;width:100%;height:100%;background:#12241f;
+  border:1px solid rgba(255,255,255,.08);border-radius:16px;color:#3f5f55}
+.ex-ph .v6-ico{width:26px;height:26px}
+/* صف تمرين في «مكتبتي»: صورة 56×56 */
+.p6-myex .v6-thumb{width:56px;height:56px;border-radius:14px}
+.p6-myex .p6-thumb-ph{width:56px;height:56px;font-size:20px}
+
+/* غطاء تلاشي فوق طرفي شريط الفلاتر — يخفي الشريحة المقطوعة */
+.p6-chipwrap{position:relative;margin-inline:-16px}
+.p6-chipwrap::before,.p6-chipwrap::after{content:'';position:absolute;top:0;bottom:0;pointer-events:none;z-index:3}
+.p6-chipwrap::before{left:0;width:60px;background:linear-gradient(to right,#060b17 0,#060b17 18px,rgba(6,11,23,0) 100%)}
+.p6-chipwrap::after{right:0;width:20px;background:linear-gradient(to left,#060b17 0%,rgba(6,11,23,0) 100%)}

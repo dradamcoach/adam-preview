@@ -1,0 +1,8 @@
+/* Muscle map — highlight for the real overlay files.
+   The 896x1200 overlay-*.svg put data-region directly on each <path>, so the descendant rules in glass.css
+   (".adm-r :is(path,...)") never match them and the selected muscle stays invisible (fill-opacity="0" in the file).
+   These rules cover a region that is itself the shape. glass.css is left exactly as delivered. */
+.mm-svg.mm-photo :is(path,polygon,polyline,rect,ellipse,circle).adm-r{fill:transparent;fill-opacity:1;stroke:none;cursor:pointer;pointer-events:all;transition:fill .15s}
+.mm-svg.mm-photo :is(path,polygon,polyline,rect,ellipse,circle).adm-r:hover{fill:rgba(228,255,90,.28)}
+.mm-svg.mm-photo :is(path,polygon,polyline,rect,ellipse,circle).adm-r.on{fill:rgba(228,255,90,.62)}
+.mm-svg.mm-photo :is(path,polygon,polyline,rect,ellipse,circle).adm-r:focus-visible{stroke:#e4ff5a;stroke-width:3}

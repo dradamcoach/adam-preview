@@ -1,0 +1,144 @@
+/* ADAM — تحليل التمرين من فيديو (واجهة) */
+.am-host{position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
+.am-sheet{width:100%;max-width:480px;max-height:94vh;overflow:auto;background:#0b0f10;color:#f3f5f4;border-radius:22px 22px 0 0;border:1px solid rgba(255,255,255,.09);padding:14px 16px 24px;box-sizing:border-box}
+.am-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.am-head b{font-size:16px}
+.am-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;font-size:18px;cursor:pointer}
+.am-intro .am-t{font-size:18px;font-weight:800;margin-bottom:4px}
+.am-intro .am-s{font-size:13px;color:rgba(243,245,244,.65);line-height:1.6}
+.am-pick{display:block;text-align:center;margin:16px 0 10px;min-height:48px;line-height:48px;border-radius:14px;background:#C6FF00;color:#0A0E0C;font-weight:800;font-size:15px;cursor:pointer}
+.am-hint{font-size:12px;color:rgba(243,245,244,.55);line-height:1.6}
+.am-run{margin:20px 0;position:relative}
+.am-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.am-bar i{display:block;height:100%;width:0;background:#C6FF00;transition:width .2s}
+.am-st{font-size:12.5px;color:rgba(243,245,244,.65);margin-top:8px}
+.am-card{background:#111814;border:1px solid #1E2A22;border-radius:16px;padding:12px;margin-top:10px}
+.am-card.am-bad{border-color:rgba(255,120,120,.45);background:rgba(255,80,80,.08)}
+.am-card.am-bad b{display:block;font-size:14px;margin-bottom:6px}
+.am-card.am-bad p{margin:0;font-size:12.5px;color:rgba(243,245,244,.75);line-height:1.6}
+.am-score{display:flex;align-items:center;gap:14px}
+.am-ring{width:96px;height:96px;flex:0 0 auto;border-radius:50%;border:7px solid #C6FF00;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.am-ring b{font-size:26px;font-weight:800;line-height:1}
+.am-ring span{font-size:9px;color:rgba(243,245,244,.6);margin-top:2px}
+.am-kv{flex:1 1 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.am-kv div{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:10.5px;color:rgba(243,245,244,.62);min-width:0}
+.am-kv b{color:#fff;font-weight:700;white-space:nowrap;font-size:12px}
+.am-kv span{white-space:nowrap;font-size:10px}
+.am-h{font-size:12.5px;font-weight:800;color:#C6FF00;margin-bottom:8px}
+.am-h span{color:rgba(243,245,244,.5);font-weight:400;font-size:10px;margin-inline-start:6px}
+.am-chips{display:flex;gap:6px;flex-wrap:wrap}
+.am-chip{width:52px;text-align:center;border:1px solid rgba(198,255,0,.35);border-radius:10px;padding:5px 0;background:rgba(198,255,0,.06)}
+.am-chip b{display:block;font-size:13px}
+.am-chip span{font-size:9.5px;color:rgba(243,245,244,.6)}
+.am-tbl{width:100%;border-collapse:collapse;font-size:11px}
+.am-tbl th{color:rgba(243,245,244,.55);font-weight:400;text-align:start;padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
+.am-tbl td{padding:5px 3px;border-bottom:1px solid rgba(255,255,255,.05)}
+.am-list{margin:0;text-align:start;padding-inline-start:16px;font-size:11.5px;line-height:1.9;color:#D7E2D9}
+.am-note p{margin:0;font-size:11.5px;line-height:1.8;color:rgba(243,245,244,.72)}
+/* الشريط والمداخل */
+.am-strip-wrap,.am-tile-wrap{margin:12px 0}
+.am-strip-card{background:#111814!important;border:1px solid #1E2A22!important;border-radius:18px;padding:12px}
+.am-strip-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.am-strip-h b{font-size:14.5px;font-weight:800}
+.am-strip-h span{font-size:9.5px;font-weight:800;background:#C6FF00;color:#0A0E0C;padding:1px 8px;border-radius:999px}
+.am-strip-g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.am-tile{position:relative;padding:0;border:1px solid rgba(255,255,255,.09);border-radius:11px;overflow:hidden;background:#0b0f10;aspect-ratio:16/9;cursor:pointer}
+.am-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.am-tile span{position:absolute;bottom:4px;inset-inline-start:6px;font-size:10px;font-weight:700;background:rgba(0,0,0,.62);padding:1px 7px;border-radius:999px;color:#fff}
+.am-cta{width:100%;margin-top:10px;min-height:44px;border:0;border-radius:13px;background:#C6FF00!important;color:#0A0E0C!important;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.am-tile-row{display:flex;align-items:center;gap:11px;width:100%;max-width:100%;text-align:start;border:1px solid rgba(198,255,0,.42)!important;border-radius:16px;padding:10px 12px;background:linear-gradient(150deg,#1e2a18,#0b0f10)!important;color:#f3f5f4!important;font:inherit;cursor:pointer;box-shadow:none!important}
+.am-tile-row .am-ico{width:32px;height:32px;flex:0 0 auto;color:#C6FF00}
+.am-tile-row .am-ico svg{width:100%;height:100%}
+.am-tile-row .am-tx{flex:1 1 auto;min-width:0}
+.am-tile-row .am-tx b{display:block;font-size:13.5px;font-weight:800;color:#f3f5f4!important}
+.am-tile-row .am-tx small{display:block;font-size:11px;color:rgba(243,245,244,.62);margin-top:2px}
+.am-tile-row .am-go{flex:0 0 auto;background:#C6FF00;color:#0A0E0C;font-weight:800;border-radius:999px;padding:6px 13px;font-size:12px}
+.am-ex-entry{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:7px 10px;border-radius:12px;border:1px dashed rgba(198,255,0,.5)!important;background:rgba(198,255,0,.07)!important;color:#E8F2EA!important;font:inherit;font-size:11.5px;cursor:pointer;text-align:start;box-shadow:none!important}
+.am-ex-entry svg{width:18px;height:18px;color:#C6FF00;flex:0 0 auto}
+
+/* أولوية أعلى من ستايلات الأزرار العامة في الموقع */
+body .am-tile-row,#adam-v2 .am-tile-row,.am-tile-wrap .am-tile-row{background:linear-gradient(150deg,#1e2a18,#0b0f10)!important;border:1px solid rgba(198,255,0,.42)!important;color:#f3f5f4!important;box-shadow:none!important}
+body .am-tile-row .am-tx b{color:#f3f5f4!important}
+body .am-tile-row .am-tx small{color:rgba(243,245,244,.62)!important}
+body .am-tile-row .am-go{background:#C6FF00!important;color:#0A0E0C!important}
+body .am-tile-row .am-ico{color:#C6FF00!important}
+body .am-ex-entry{background:rgba(198,255,0,.07)!important;border:1px dashed rgba(198,255,0,.5)!important;color:#E8F2EA!important;box-shadow:none!important}
+body .am-ex-entry svg{color:#C6FF00!important}
+body .am-strip-card{background:#111814!important;border:1px solid #1E2A22!important}
+body .am-cta{background:#C6FF00!important;color:#0A0E0C!important}
+/* شاشات التحليل: تبويبات، أعمدة سرعة، تفاصيل العدّة */
+.am-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px;padding-bottom:2px}
+.am-tabs button{flex:0 0 auto;font:inherit;font-size:10.5px;padding:5px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:rgba(243,245,244,.75);cursor:pointer}
+.am-tabs button.on{background:#C6FF00;border-color:transparent;color:#0A0E0C;font-weight:800}
+.am-bars{display:flex;align-items:flex-end;gap:8px;height:96px;margin-top:6px}
+.am-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}
+.am-bar-col b{font-size:9.5px;color:#fff}
+.am-bar-col i{display:block;width:20px;border-radius:5px 5px 0 0;background:#C6FF00}
+.am-bar-col span{font-size:9px;color:rgba(243,245,244,.5)}
+.am-phases{display:flex;gap:6px;margin-top:6px;font-size:10px;font-weight:700;color:#EAF2EC}
+.am-phases>div{flex:1;text-align:center;padding:8px 4px;border-radius:8px;white-space:nowrap;overflow:hidden}
+.am-rep-detail{margin-top:10px}
+.am-detail-head{display:flex;align-items:center;justify-content:space-between}
+.am-detail-head b{font-size:15px;font-weight:800}
+.am-tbl tbody tr{cursor:pointer}
+/* قص شريط الاسم الإنجليزي المطبوع في أعلى صور المكتبة */
+.am-tile{overflow:hidden;position:relative}
+.am-tile img{width:100%;height:100%!important;object-fit:cover!important;object-position:center 62%!important;margin:0!important;display:block;transform:scale(1.12);transform-origin:center 60%}
+/* الأوفرلاي على الفيديو */
+.am-vid{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;background:#0A0E0C}
+.am-vid video{display:block;width:100%;height:auto;border-radius:12px}
+.am-vid canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.am-vidbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.am-play{order:-1;width:100%;flex:0 0 auto;font:inherit;font-size:11px;font-weight:800;padding:7px 12px;border-radius:999px;border:0;background:#C6FF00;color:#0A0E0C;cursor:pointer}
+.am-live{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px;padding:5px 9px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.am-live span{font-size:8.5px;color:rgba(243,245,244,.5)}
+.am-live b{font-size:11px;font-weight:800;color:#EAF2EC;white-space:nowrap}
+.am-legend{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px;font-size:9.5px;color:rgba(243,245,244,.62)}
+.am-legend span{display:flex;align-items:center;gap:3px}
+.am-legend b{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border-radius:50%;background:rgba(198,255,0,.14);color:#C6FF00;font-size:8px;font-weight:800}
+.am-rep-detail{padding-bottom:26px}
+/* مشغل صغير أثناء التحليل — لازم يكون ظاهر عشان المحرك يلقط الإطارات */
+.am-runvid{display:block;width:100%;max-height:230px;border-radius:12px;background:#000;object-fit:contain;margin-bottom:8px}
+.am-runvid::-webkit-media-controls{display:none!important}
+.am-run{padding-bottom:10px}
+.am-st{white-space:nowrap;padding:0 6px;text-align:center}
+.am-sheet{padding-bottom:10px}
+.am-body{padding-bottom:14px}
+.am-cancel{margin-top:8px;font:inherit;font-size:11px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#EAF2EC;cursor:pointer}
+/* شاشة التحليل: تصغير، شريط عائم، حفظ وتصدير */
+.am-head-btns{display:flex;align-items:center;gap:6px}
+.am-min{font:inherit;font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#EAF2EC;cursor:pointer}
+.am-host.am-min{display:none!important}
+.am-pill{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom, 0px) + 104px);z-index:9610;width:48px;height:48px;border-radius:50%;border:0;background:#C6FF00;color:#0A0E0C;display:flex;align-items:center;justify-content:center;font:800 12px Cairo,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:.75;touch-action:none;cursor:pointer;transition:opacity .15s}
+.am-acts{display:flex;flex-wrap:wrap;gap:8px}
+.am-act{flex:1 1 46%;font:inherit;font-size:11px;font-weight:700;padding:11px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#EAF2EC;cursor:pointer}
+.am-act.primary{background:#C6FF00;color:#0A0E0C;border-color:transparent}
+.am-act.off{opacity:.45;cursor:not-allowed}
+.am-actnote{margin-top:8px;font-size:10px;color:rgba(243,245,244,.6);min-height:12px}
+.am-savehint{font-size:9.5px;color:rgba(243,245,244,.5);margin-top:6px}
+.am-runcv{position:absolute;pointer-events:none;z-index:2;border-radius:12px}
+
+.am-pill-x{position:absolute;top:-4px;left:-4px;width:16px;height:16px;border-radius:50%;background:#0A0E0C;color:#C6FF00;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;line-height:1;border:1px solid rgba(198,255,0,.5)}
+
+.am-pill:active,.am-pill.ready{opacity:1}
+.am-pill-n{font:800 12px Cairo,system-ui,sans-serif;direction:ltr}
+.am-pill.ready .am-pill-n{font-size:10px}
+/* شريط الوضع (شخصي/معاينة) — نسخة رفيعة في كل الأوضاع */
+#preview-bar,#coach-preview-bar{max-width:calc(100vw - 20px)!important;font-size:10.5px!important;padding:3px 10px!important;gap:6px!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;border-radius:999px!important;box-shadow:0 4px 14px rgba(0,0,0,.35)!important}
+#preview-bar .preview-note,#coach-preview-bar .cpv-note{font-size:10.5px!important;line-height:1.2!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;max-width:calc(100vw - 130px)}
+#preview-bar .preview-exit,#coach-preview-bar .cpv-exit{font-size:10px!important;padding:3px 9px!important;line-height:1.1!important}
+/* شريط الوضع كدُوّارة زي حبّة التحليل */
+#preview-bar.am-mchip,#coach-preview-bar.am-mchip{width:48px!important;height:48px!important;min-width:0!important;border-radius:50%!important;padding:0!important;left:12px!important;right:auto!important;transform:none!important;bottom:calc(env(safe-area-inset-bottom, 0px) + 104px)!important;display:flex!important;align-items:center!important;justify-content:center!important;background:#C6FF00!important;color:#0A0E0C!important;box-shadow:0 6px 18px rgba(0,0,0,.45)!important;font:800 10px Cairo,system-ui,sans-serif!important;opacity:.85;cursor:pointer}
+#preview-bar.am-mchip .preview-note,#preview-bar.am-mchip .preview-exit,#coach-preview-bar.am-mchip .cpv-note,#coach-preview-bar.am-mchip .cpv-exit{display:none!important}
+.am-mchip-lab{font:800 10.5px Cairo,system-ui,sans-serif;color:#0A0E0C;white-space:nowrap}
+.am-mpop{position:fixed;z-index:9620;max-width:calc(100vw - 24px);background:#111814;border:1px solid rgba(198,255,0,.35);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+.am-mpop b{font:700 11px Cairo,system-ui,sans-serif;color:#EAF2EC}
+.am-mpop-x{font:800 10.5px Cairo,system-ui,sans-serif;padding:7px 10px;border-radius:999px;border:1px solid rgba(198,255,0,.5);background:transparent;color:#C6FF00;cursor:pointer}
+/* المدخل الصغير تحت البحث (طلب أحمد 19 ديسمبر): سطر واحد صغير بدل الشريط الكبير */
+.am-tile-wrap.am-tile-top{margin:8px 0 6px}
+body .am-tile-row.am-compact{padding:7px 10px!important;gap:9px;border-radius:13px;min-height:0}
+body .am-tile-row.am-compact .am-ico{width:22px;height:22px}
+body .am-tile-row.am-compact .am-tx b{font-size:12.5px;line-height:1.3}
+body .am-tile-row.am-compact .am-tx small{font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .am-tile-row.am-compact .am-go{padding:4px 11px;font-size:11px}
+#adam-v2 > .am-tile-wrap.am-tile-top,#client-home > .am-tile-wrap.am-tile-top{order:1}

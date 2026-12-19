@@ -1,0 +1,257 @@
+/* =====================================================================
+   ADAM — الألوان الجديدة (خطوة 1 من الشكل الجديد)
+   ألوان وخلفية بس: مفيش أي تغيير في المقاسات أو الأماكن أو الحواف.
+   للرجوع: امسح سطر adam-colors.css من index.html (أو امسح الملف ده).
+   ===================================================================== */
+
+:root {
+  --bg: #060709;
+  --surface: #0f1213;
+  --surface-2: #14181a;
+  --field: #0b0d0e;
+  --line: rgba(255, 255, 255, 0.08);
+  --ink: #f3f5f4;
+  --muted: #8b9592;
+  --brand: #22c55e;
+  --brand-dark: #16a34a;
+
+  --glass: #14181a;
+  --glass-strong: #191e20;
+  --glass-edge: rgba(255, 255, 255, 0.08);
+  --glass-hi: rgba(255, 255, 255, 0.04);
+  --glass-solid: #0f1213;
+}
+
+/* الخلفية: سودا سادة من غير البقع الملونة */
+html, body { background-color: var(--bg); }
+body { background-image: none; }
+body::before { background: none; animation: none; }
+
+/* العنوان: أخضر سادة */
+h1 {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--brand);
+  filter: none;
+  text-shadow: none;
+}
+
+/* الكروت */
+.card {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.card li {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+/* الزرار الأساسي: أخضر سادة */
+.card button:not([class]),
+.card button.icon-btn:not(.secondary):not(.link),
+.card button.primary {
+  background: var(--brand);
+  color: #04130a;
+}
+.card button.secondary {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+/* الخانات */
+.card input,
+.card select,
+.card textarea {
+  background-color: var(--field);
+  border-color: var(--line);
+}
+.card input:focus,
+.card select:focus,
+.card textarea:focus {
+  background-color: var(--field);
+  border-color: var(--brand);
+}
+select option,
+select optgroup { background: #0f1213; }
+
+/* التبويبات */
+.tabs { background: var(--field); border-color: var(--line); }
+.card .tab.active { background: var(--surface-2); }
+
+/* زرار اللغة والجرس والشريط السفلي: لون بس */
+.lang-toggle,
+.notif-bell { background: var(--surface-2); border-color: var(--line); }
+.appbar { background: rgba(15, 18, 19, 0.92); border-color: var(--line); }
+
+/* خطوة 2: الحتت الكحلي في الصفحة الأولى (صورة الموبايل) — لون بس */
+.hero2-phone { background: var(--surface); }
+.hero2-phone-notch { background: var(--surface-2); }
+.hp-row,
+.hp-bar { background: var(--surface-2); }
+
+/* خطوة 3: صور ADAM جوه دواير التخصصات — نفس المقاس والمكان */
+.band-dot-photo { overflow: hidden; }
+.band-dot-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; border-radius: 50%; display: block; }
+
+/* خطوة 4: الشيتات اللي بتطلع من تحت (تفاصيل التمرين وغيرها) — أسود بدل الكحلي */
+.picker, .ex-sheet-overlay, .soc-menu { background: rgba(0, 0, 0, 0.62); }
+.picker-sheet, .ex-sheet, .lightbox-sheet, .soc-menu-box, .eng-cel-box {
+  background: linear-gradient(180deg, #12171b 0%, #0d1215 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+.ex-sheet-close { background: #12171b; border-color: rgba(255, 255, 255, 0.10); }
+.exs-media { border-radius: 20px; }
+.exs-chip { background: #12171b; border-color: rgba(255, 255, 255, 0.08); }
+.ex-sheet .exs-bio-btn { display: inline-flex; width: auto; margin: 4px 0 8px; padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.10); color: #22c55e; font: 700 13px 'Cairo', sans-serif; text-decoration: none; cursor: pointer; }
+.card .exs-alt, .exs-alt { background: #12171b; border-color: rgba(255, 255, 255, 0.10); }
+.exs-bio { background: rgba(34, 197, 94, 0.05); border-color: rgba(34, 197, 94, 0.22); border-radius: 18px; }
+.exs-actions { background: #0d1215; }
+
+/* شريط التمرير في الشيتات والمكتبة: غامق بدل الرمادي الفاتح */
+.picker-sheet, .ex-sheet, .lightbox-sheet, .soc-menu-box, .ap { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.16) transparent; }
+.picker-sheet::-webkit-scrollbar, .ex-sheet::-webkit-scrollbar, .lightbox-sheet::-webkit-scrollbar, .soc-menu-box::-webkit-scrollbar { width: 6px; }
+.picker-sheet::-webkit-scrollbar-track, .ex-sheet::-webkit-scrollbar-track, .lightbox-sheet::-webkit-scrollbar-track, .soc-menu-box::-webkit-scrollbar-track { background: transparent; }
+.picker-sheet::-webkit-scrollbar-thumb, .ex-sheet::-webkit-scrollbar-thumb, .lightbox-sheet::-webkit-scrollbar-thumb, .soc-menu-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 999px; }
+
+/* ملفي (بروفايلك): الشكل الجديد (شكل بس) */
+html { color-scheme: dark; scrollbar-color: rgba(255,255,255,0.16) #060709; }
+#client-profile-screen { background: #12171b; border-color: rgba(255,255,255,0.08); border-radius: 24px; }
+#client-profile-screen > .or { color: #8b9592; }
+#client-profile-screen > .link { color: #8b9592; }
+#client-profile-screen .file-pick { background: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; color: #8b9592; }
+#client-profile-screen input, #client-profile-screen select { background-color: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; }
+#client-profile-screen input:focus, #client-profile-screen select:focus { border-color: rgba(34,197,94,0.55); outline: none; }
+#client-profile-screen #cp-save-btn { color: #04130a; border-radius: 16px; }
+#client-profile-screen #cp-full-edit-btn { background: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; }
+#client-profile-screen .hint-text { margin-top: 8px; color: #8b9592; text-align: center; }
+
+/* الاشتراك: الشكل الجديد (شكل بس) — "مفيش اشتراك" رمادي بدل الأخضر */
+#subscription-screen, #provider-subscription-screen { background: #12171b; border-color: rgba(255,255,255,0.08); border-radius: 24px; }
+#subscription-screen > .link, #provider-subscription-screen > .link { color: #8b9592; }
+.subscription-status { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 16px; padding: 14px 12px; }
+.subscription-status[data-state="none"] { color: #c7cfcc; }
+.subscription-status[data-state="on"] { color: #22c55e; background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.30); }
+.subscription-status[data-state="blocked"] { color: #f87171; background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.30); }
+#subscription-payment-area, #subscription-payment-area p, #provider-subscription-screen .or { color: #8b9592; }
+.plan-card { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 18px; }
+
+/* حساب المتخصص (بروفايل المتخصص لنفسه): الشكل الجديد (شكل بس) */
+#provider-home-screen { background: #12171b; border-color: rgba(255,255,255,0.08); border-radius: 24px; }
+#provider-home-screen > .link, #provider-home-screen > .progress { color: #8b9592; }
+#provider-home-screen .file-pick { background: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; color: #8b9592; }
+#provider-home-screen input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), #provider-home-screen select, #provider-home-screen textarea { background-color: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; }
+#provider-home-screen input:focus, #provider-home-screen select:focus, #provider-home-screen textarea:focus { border-color: rgba(34,197,94,0.55); outline: none; }
+#provider-home-screen .specialty-check, #provider-home-screen .pw-day { background-color: #0d1215; border-color: rgba(255,255,255,0.10); }
+#provider-home-screen .pw-box { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 18px; }
+#provider-home-screen #ph-save-btn { color: #04130a; border-radius: 16px; }
+#provider-home-screen .hint-text { color: #8b9592; }
+#ph-reviews-list li { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 16px; }
+
+/* ملف متخصص (الشيت اللي بيفتح من اختيار الفريق): الشكل الجديد (شكل بس) */
+.ps-chips span.specialty-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #22c55e; background: rgba(34,197,94,0.10); border: 1px solid rgba(34,197,94,0.28); border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
+.ps-chips span.specialty-chip .ui-icon { width: 15px; height: 15px; }
+.ps-chips { gap: 6px; }
+.ps-num { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 5px; }
+.ps-num strong { color: #f3f5f4; }
+.ps-num span { font-size: 11px; color: #8b9592; }
+.ps-certs { background: #0d1215; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 14px; }
+.ps-sec-title { color: #8b9592; }
+.card button.ps-pick, .ps-pick { background: #22c55e; color: #04130a; border-radius: 16px; }
+.ap-ring-lg { border-color: rgba(34,197,94,0.35); }
+@media (min-width: 700px) {
+  #provider-sheet { justify-content: center; }
+  #provider-sheet .picker-sheet { max-width: 600px; border-inline: 1px solid rgba(255,255,255,0.08); }
+}
+.ps-bio, .ps-certs p { unicode-bidi: plaintext; text-align: start; }
+
+/* ===== استكشاف ADAM: الشكل الجديد (داكن بس، الفاتح زي ما هو) ===== */
+.ax:not([data-theme=light]) {
+  --axbg: #060709; --axs1: #12171b; --axs2: #0d1215; --axs3: #182026;
+  --axline: rgba(255,255,255,.08); --axline2: rgba(255,255,255,.12);
+  --axink: #f3f5f4; --axink2: #c7cfcc; --axmuted: #8b9592;
+  --axbrandink: #04130a; --axbrandtext: #22c55e;
+}
+.ax .ax-hero h1 { font-weight: 700; letter-spacing: 0; color: var(--axink); }
+.ax .ax-search { border-radius: 24px; }
+.ax .ax-input, .ax select { border-radius: 16px; }
+.ax .ax-primary { border-radius: 16px; }
+.ax .ax-card { border-radius: 24px; }
+.ax .ax-seg, .ax .ax-lang, .ax .ax-ib { border-radius: 14px; }
+body .axe-card { background: #12171b; border-color: rgba(255,255,255,.08); color: #f3f5f4; border-radius: 20px; }
+body .axe-ic { color: #22c55e; }
+body .axe-tx small, body .axe-go { color: #8b9592; }
+
+/* ===== مكتبة الأكل: الشكل الجديد ===== */
+#food-screen h2 { color: #f3f5f4; }
+#food-screen #food-search, #food-screen .add-box input, #food-screen .add-box select { background: #0d1215; border-color: rgba(255,255,255,0.10); border-radius: 16px; }
+#food-screen #food-search:focus { border-color: #22c55e; }
+#food-message.is-count { color: #8b9592; }
+#food-list li { background: #0d1215; border-color: rgba(255,255,255,0.08); border-radius: 18px; }
+#food-list li .food-name { color: #f3f5f4; }
+#food-list li .food-per100 { color: #8b9592; font-size: 11.5px; }
+#food-screen .food-icon-btn { background: #12171b; border-radius: 14px; }
+#food-screen .add-box { background: #12171b; border-color: rgba(255,255,255,0.08); border-radius: 20px; }
+#food-screen .add-box h3 { color: #f3f5f4; }
+#food-screen .or { color: #8b9592; }
+
+/* ===== المدرب (لوحة المدرب): الشكل الجديد — ألوان وحواف بس ===== */
+#clients-screen h2 { color:#f3f5f4; font-weight:700; }
+.card#clients-screen button.home-tile { background:#12171b; border:1px solid rgba(255,255,255,0.08); border-radius:20px; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+.card#clients-screen button.home-tile:hover { border-color:rgba(255,255,255,0.14); }
+#clients-screen .home-tile-icon { color:#22c55e; filter:none; }
+#clients-screen .home-tile-label { color:#c7cfcc; }
+#clients-screen #clients-search { background:#0d1215; border-color:rgba(255,255,255,0.10); border-radius:16px; }
+#clients-screen #clients-search:focus { border-color:#22c55e; }
+.card#clients-screen button.cl-chip { background:#12171b; color:#8b9592; border-color:rgba(255,255,255,0.08); border-radius:14px; }
+.card#clients-screen button.cl-chip.on { background:#22c55e; color:#04130a; border-color:#22c55e; }
+#clients-screen .cl-count { color:#8b9592; }
+.card#clients-screen li.client-cell { background:#12171b; border-color:rgba(255,255,255,0.08); border-radius:20px; }
+.card#clients-screen li.client-cell .client-name { color:#f3f5f4; }
+.card#clients-screen li.client-cell .client-status { color:#22c55e; }
+.card#clients-screen li.client-cell .client-status.none { color:#8b9592; }
+#clients-screen #clients-admin-box input, #clients-screen #clients-admin-box select { background:#0d1215; border-color:rgba(255,255,255,0.10); border-radius:16px; }
+
+/* صور العضلات والأدوات والتصنيفات في مكتبة التمارين (التصميم الجديد) */
+.chip-photo { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.chip .inline-icon:has(.chip-photo) { width: 22px; height: 22px; }
+.photo-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; margin: 6px 0; scrollbar-width: none; }
+.photo-strip.hidden { display: none; }
+.photo-strip::-webkit-scrollbar { display: none; }
+.card .photo-strip .ps-item { flex: 0 0 84px; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; margin: 0; min-height: 0; background: transparent !important; box-shadow: none !important; border: 0 !important; color: #e8eef5 !important; font-family: inherit; cursor: pointer; }
+.photo-strip .ps-img { width: 76px; height: 76px; border-radius: 16px; object-fit: cover; display: block; background: #12171b; border: 2px solid rgba(255,255,255,.08); }
+.photo-strip .ps-img.ps-muscle { object-position: center 30%; }
+.photo-strip .ps-item.on .ps-img { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+.card .photo-strip .ps-item span { font-size: 12px; font-weight: 700; line-height: 1.2; text-align: center; color: #8b9592; }
+.card .photo-strip .ps-item.on span { color: #22c55e; }
+
+/* صور الرياضات: دائرة نوع الرياضة، صفوف الرياضات في التسجيل، وصورة القالب عند المدرب */
+#sport-group-ring .dial-day:has(.dial-photo){padding:0;border:2px solid rgba(255,255,255,.08)}
+#sport-group-ring .dial-day span:has(.dial-photo){width:100%;height:100%;padding:0}
+.card .dial-day .dial-photo{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+#sport-group-ring .dial-day.active:has(.dial-photo){border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.22),0 0 24px rgba(34,197,94,.45)}
+.dial-center-icon .dial-photo{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #22c55e}
+.choice-icon.has-photo{width:48px;height:48px;min-width:48px;background:#12171b;overflow:hidden;border:2px solid rgba(255,255,255,.08)}
+.choice-icon.has-photo .choice-photo{width:100%;height:100%;object-fit:cover;display:block}
+.choice-row.selected .choice-icon.has-photo{background:#12171b;border-color:#22c55e}
+.tpl-photo{position:relative;margin:10px 0 12px;aspect-ratio:16/7;border-radius:18px;overflow:hidden;background:#12171b;border:1px solid rgba(255,255,255,.08)}
+.tpl-photo.hidden{display:none}
+.tpl-photo .tpl-photo-img{width:100%;height:100%;object-fit:cover;display:block}
+.tpl-photo span{position:absolute;inset:auto 0 0 0;padding:28px 14px 10px;background:linear-gradient(180deg,transparent,rgba(6,7,9,.92));color:#fff;font-weight:700;font-size:14px}
+
+/* صور أقسام اليوم (إحماء، أساسي، كارديو، موبيليتي، إطالة) */
+.section-head .sec-photo{width:44px;height:44px;border-radius:12px;object-fit:cover;flex:none;border:1px solid rgba(255,255,255,.08);background:#12171b}
+.section-head:has(.sec-photo){gap:10px}
+.section-head:has(.sec-photo) .section-name{flex:1}
+
+/* صور الأيقونات الجديدة في مربعات الرئيسية وكروتها */
+img.icon-photo.home-tile-icon,
+img.icon-photo.home-card-icon { width:40px; height:40px; border-radius:12px; object-fit:cover; filter:none; flex:0 0 auto; display:block; }
+#clients-screen img.icon-photo.home-tile-icon { filter:none; }
+/* رسومات ADAM فيها جسم كامل، فبنكبّرها شوية في المربعات عشان تبان */
+img.icon-photo.home-tile-icon[src^="adam-icons/"] { width:54px; height:54px; border-radius:14px; }
+
+/* «حذف حسابي» في النص تحت «تسجيل الخروج»، أصغر وبلون هادي */
+#delete-account-btn:not(.hidden) { display:block; width:fit-content; margin:10px auto 0 auto; font-size:13px; color:#8b9592; text-decoration:underline; }

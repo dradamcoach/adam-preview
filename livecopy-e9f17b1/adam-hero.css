@@ -1,0 +1,125 @@
+/* =====================================================================
+   ADAM — أول جزء في الصفحة الرئيسية على تصميم شاشة الهبوط
+   صورة ADAM الكبيرة، العنوان سطرين، سطر الأربع خطوات، والزرارين جنب بعض.
+   للرجوع: git revert للتعديلات اللي عملت الملف ده.
+   ===================================================================== */
+
+/* الموبايل المرسوم بيستخبى (الكود بتاعه شغال عادي من غير ما يبان) */
+.hero2 > .hero2-phone { display: none; }
+
+/* العنوان: سطرين، التاني أخضر */
+.hero2-title .hero2-title-b {
+  display: block;
+  color: var(--brand);
+}
+
+/* الصورة */
+.hero2-photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #071214;
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.9);
+}
+
+.hero2-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 30%;
+}
+
+/* الصورة بتدوب في الخلفية من تحت */
+.hero2-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 18, 19, 0) 48%, rgba(15, 18, 19, 0.85) 82%, var(--surface) 100%);
+  pointer-events: none;
+}
+
+/* ---------- الموبايل: الصورة فوق والعنوان راكب على آخرها ---------- */
+@media (max-width: 699px) {
+  .hero2 {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero2 > .hero2-photo {
+    order: -2;
+    height: 380px;
+    margin-bottom: 0;
+  }
+  .hero2 > .hero2-title {
+    order: -1;
+    margin-top: -92px;
+    margin-bottom: 14px;
+    font-size: 32px;
+    line-height: 1.25;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
+  }
+  .hero2 > .hero2-badge { align-self: center; }
+}
+
+/* ---------- الكمبيوتر: الصورة مكان الموبايل جنب الكلام ---------- */
+@media (min-width: 700px) {
+  body.on-welcome .hero2 > .hero2-photo {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    height: 400px;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  body.on-welcome .hero2 > .hero2-photo {
+    height: 480px;
+    border-radius: 26px;
+  }
+  body.on-welcome .hero2 { grid-template-columns: minmax(0, 1fr) 400px; }
+}
+
+/* ===== سطر الأربع خطوات: هدفك، برنامجك، متابعتك، نتيجتك ===== */
+.hero2-steps {
+  list-style: none; margin: 4px 0 18px; padding: 0;
+  display: flex; justify-content: space-between; position: relative;
+}
+.hero2-steps::before {
+  content: ""; position: absolute; top: 9px; inset-inline: 12.5%; height: 2px;
+  background: linear-gradient(to left, var(--brand) 0 34%, rgba(34,197,94,.28) 34% 100%);
+  border-radius: 2px;
+}
+[dir="ltr"] .hero2-steps::before, html[lang="en"] .hero2-steps::before {
+  background: linear-gradient(to right, var(--brand) 0 34%, rgba(34,197,94,.28) 34% 100%);
+}
+/* .card li العامة بتعمل كل li كارت بخلفية وإطار — هنا لأ */
+.card .hero2-steps li, .hero2-steps li {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px;
+  position: relative; z-index: 1; font-size: 13px; color: var(--muted);
+  padding: 0; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  cursor: default; transform: none;
+}
+.card .hero2-steps li span { color: var(--muted); font-weight: 400; font-size: 13px; display: block; }
+.hero2-steps li i {
+  width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(34,197,94,.55); background: #0b1214;
+}
+.hero2-steps li.on i {
+  background: var(--brand); border: 3px solid #0b1214;
+  box-shadow: 0 0 0 2px var(--brand), 0 0 14px rgba(34,197,94,.55);
+}
+.card .hero2-steps li.on span, .hero2-steps li.on span { color: var(--ink); font-weight: 700; }
+
+/* الزرارين جنب بعض زي التصميم، حتى على الموبايل */
+.hero2 > .hero2-cta { flex-direction: row; }
+.hero2 > .hero2-cta button { flex: 1; min-height: 52px; }
+
+@media (min-width: 700px) {
+  body.on-welcome .hero2 > .hero2-steps { grid-column: 1; grid-row: 4; max-width: 520px; width: 100%; margin: 0 0 22px; }
+  body.on-welcome .hero2 > .hero2-cta { grid-row: 5; }
+  body.on-welcome .hero2 > .hero2-trust { grid-row: 6; }
+  body.on-welcome .hero2 > .hero2-photo { grid-row: 1 / span 6; }
+  body.on-welcome .hero2 > .hero-band { grid-row: 7; }
+}

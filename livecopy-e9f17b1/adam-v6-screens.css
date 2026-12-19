@@ -1,0 +1,71 @@
+/* ============================================================
+   ADAM+ v6 — تعديلات شاشات وكيل الشاشات
+   ملف مستقل، بيتحمّل بعد adam-v6.css، ومش بيعدّل فيه ولا بيعرّف
+   أي توكن لون. كل قاعدة هنا إصلاح سلوك أو محاذاة أو مقاس فقط،
+   عشان تشتغل مع أي نسخة من الملف الأساسي.
+   ============================================================ */
+
+/* 1) أرقام التشيب: 24×10 لازم يتقروا من الشمال لليمين.
+      الرقمين في الـJS متلفّين في <bdi> جوه <b dir="ltr">، والقاعدة
+      دي هي نص الإصلاح التاني. من غيرها الاتنين بيتقلبوا لـ10×24. */
+.v6-setchip b{display:flex;align-items:center;justify-content:center;gap:1px;direction:ltr;font-size:16px}
+
+/* 2) أعمدة الأرقام في شريط الإحصاء: كل عمود يبدأ من نفس النقطة،
+      واللي تحته يفضل محاذي للي فوقه مش للطرف التاني. */
+.v6-wstats div{align-items:flex-start;text-align:start}
+.v6-wstats .l{align-items:flex-start;text-align:start}
+
+/* 3) خانتا القيمة في السايبر: عرض ثابت للرقم عشان الرقم اللي بيتغيّر
+      (وزن/تكرارات) مايزقّش الخانة التانية. */
+.v6-step .v6-stp-c b{min-width:74px;text-align:start}
+
+/* 4) مقاسات النص في سجل المجموعات وهيدر شاشة الإنهاء. */
+.v6-log li .v6-log-k{font-size:13.5px}
+.v6-count b{font-size:13.5px}
+
+/* ============================================================
+   5) قواعد موجودة في الـJS بتاعي ومش موجودة في النسخة الكانونيكال
+   من adam-v6.css (اتأكدت منها بـdiff على الكلاسات اللي الـDOM بيطلعها).
+   من غيرها بتضيع: صورة كارت "اليوم" في الرئيسية، سهم "المزيد"،
+   صفوف التفاصيل، أزرار السايبر، ولوحة التفضيلات.
+   الألوان كلها من توكنز الملف الأساسي، ماعدا خلفية الصورة.
+   ============================================================ */
+.v6-rings-toggle{display:block;width:100%;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:center}
+.v6-rings-toggle .v6-rings-body{justify-content:center}
+.v6-more{display:inline-flex;align-items:center;gap:4px;margin-top:10px;font-size:13px;color:var(--v6-mut)}
+.v6-more .v6-ico{width:13px;height:13px}
+.v6-row-l{display:flex;align-items:center;gap:8px;font-size:14px}
+.v6-row-l .v6-ico{width:16px;height:16px;color:var(--v6-mut)}
+.v6-row-r{display:flex;align-items:center;gap:10px}
+.v6-step-btn{width:30px;height:30px;border-radius:50%;border:1px solid var(--v6-line2);background:rgba(255,255,255,.05);color:#fff;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.v6-step-btn:active{transform:translateY(1px)}
+.v6-prefs{padding:12px 14px}
+.v6-prefs-toggle{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:inherit}
+.v6-prefs-v{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--v6-mut)}
+.v6-prefs-v .v6-ico{width:14px;height:14px}
+.v6-prefs .v6-days{display:none}
+.v6-prefs .v6-days.open{display:flex;margin-top:12px}
+.v6-today-img{aspect-ratio:16/9;background:var(--v6-card,#0b1a22);overflow:hidden}
+.v6-today-img .v6-thumb{width:100%;height:100%;object-fit:cover;object-position:50% 100%;display:block;border:0;border-radius:0}
+.v6-today-foot{display:flex;align-items:center;gap:10px;padding:12px 14px}
+
+/* مداخل الشاشات الخارجية (خطتك · مكتبتي · الحاسبات) — بتتحط من طبقة الوصل */
+.v6-xentry{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.v6-xentry button{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 12px;
+  border-radius:14px;border:1px solid var(--v6-line2);background:var(--v6-card);color:var(--v6-txt);
+  font:600 13px/1.1 inherit;font-family:inherit;cursor:pointer}
+.v6-xentry button:active{transform:translateY(1px)}
+.v6-setchip b i{font-style:normal;font-size:13px;opacity:.8;margin:0 1px}
+
+/* ============================================================
+   6) رجوع الرئيسية للشكل اللي آدم وافق عليه (11:58)
+   النسخة الكانونيكال من adam-v6.css مافيهاش بلوك «الرئيسية المبسطة»:
+   صفوف الأهداف بقت ظاهرة، وكارت اليوم بقى مضغوط بصورة صغيرة.
+   الاتنين بيتصلّحوا هنا من غير أي لمس للملف الأساسي.
+   ============================================================ */
+.v6-goals{display:none}
+.v6-goals.open{display:flex;margin-top:12px}
+.v6-today{display:block;padding:0;overflow:hidden}
+
+/* أي سطر فيه رقم مايقلّش عن 13 بكسل */
+.v6-app .v6-n13{font-size:13px !important}
