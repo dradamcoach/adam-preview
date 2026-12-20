@@ -406,7 +406,7 @@
     if (n === 1) return tx('m1'); if (n === 2) return tx('m2');
     return n + ' ' + (lang() === 'en' || n <= 10 ? tx('mN') : tx('mM'));
   }
-  function priceHtml(v) { return '<span class="ax-price">' + num(Math.round(v * 100) / 100) + ' ' + esc(tx('cur')) + '</span>'; }
+  function priceHtml(v, sep) { return '<span class="ax-price">' + (sep ? ' · ' : '') + num(Math.round(v * 100) / 100) + ' ' + esc(tx('cur')) + '</span>'; }
   function minPlan(it) {
     var ps = (it.plans || []).filter(function (p) { return p.price > 0; });
     return ps.length ? Math.min.apply(null, ps.map(function (p) { return p.price; })) : 0;
@@ -433,13 +433,13 @@
   function plansHtml(it) {
     return '<ul class="ax-ul ax-plans">' + it.plans.map(function (p) {
       var sub = [monthsText(p.months), p.branch].filter(Boolean).map(esc);
-      return '<li><strong>' + esc(p.name) + '</strong>' + (p.price > 0 ? ' · ' + priceHtml(p.price) : '') +
+      return '<li><strong>' + esc(p.name) + '</strong>' + (p.price > 0 ? priceHtml(p.price, true) : '') +
         (sub.length ? '<span class="ax-sub">' + sub.join(' · ') + '</span>' : '') + (p.perks ? '<span class="ax-sub">' + esc(p.perks) + '</span>' : '') + '</li>';
     }).join('') + '</ul>';
   }
   function servicesHtml(it) {
     return '<ul class="ax-ul">' + it.services.map(function (s) {
-      return '<li>' + esc(L(s)) + (s.price > 0 ? ' · ' + priceHtml(s.price) : '') + (s.branch ? '<span class="ax-sub">' + esc(s.branch) + '</span>' : '') + '</li>';
+      return '<li>' + esc(L(s)) + (s.price > 0 ? priceHtml(s.price, true) : '') + (s.branch ? '<span class="ax-sub">' + esc(s.branch) + '</span>' : '') + '</li>';
     }).join('') + '</ul>';
   }
   function galleryFill(it) {

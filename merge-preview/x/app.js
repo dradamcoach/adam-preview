@@ -50004,7 +50004,7 @@ async function loadCompanyPlaces() {
       const known = D.CITIES ? Object.keys(D.CITIES).filter(function (k) { return coNorm(D.CITIES[k].ar) === coNorm(label) || coNorm(D.CITIES[k].en) === coNorm(label); })[0] : '';
       const key = known || dirSlug(label);
       if (D.CITIES && !D.CITIES[key]) D.CITIES[key] = { ar: label, en: label };
-      if (!cities.some(function (x) { return x[0] === key; })) cities.push([key, [label, label]]);
+      if (!cities.some(function (x) { return x[0] === key; })) cities.push([key, known ? [D.CITIES[key].ar, D.CITIES[key].en] : [label, label]]);
     });
     const services = c.services.map(function (v) {
       const t = String(v.name || '') + (v.desc ? ' — ' + String(v.desc) : '');
