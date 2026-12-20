@@ -572,7 +572,7 @@
         (sheet.from === 'compare' ? '<button type="button" class="ax-btn ax-quiet" data-act="to-compare">' + icon('arrow-left', 'ax-flip') + esc(tx('cmp_back')) + '</button>' : '<span></span>') +
         '<button type="button" class="ax-ib" data-act="sheet-close" aria-label="' + esc(tx('close')) + '">' + icon('x') + '</button></div>' +
       '<div class="ax-sh-b"><div class="ax-ch" style="--c:' + KIND_HUE[it.kind] + '"><span class="ax-tile">' + icon(KIND_ICON[it.kind]) + '</span><div class="ax-cn"><h2 id="ax-sh-t" class="ax-name ax-lg">' + esc(nm) + '</h2><div class="ax-badges"><span class="ax-badge">' + esc(tx('s_' + it.kind)) + '</span>' + (D.isSample ? '<span class="ax-badge ax-smp">' + esc(tx('sample_chip')) + '</span>' : '') + '</div></div></div>' +
-      (L(it.headline) ? '<p class="ax-hl ax-lg">' + esc(L(it.headline)) + '</p>' : '') +
+      (L(it.headline) && !(it.place && L(it.about)) ? '<p class="ax-hl ax-lg">' + esc(L(it.headline)) + '</p>' : '') +
       '<dl class="ax-dl">' +
         (L(it.about) || !it.place ? row(tx('d_about'), esc(L(it.about))) : '') +
         (it.place
