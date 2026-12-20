@@ -29,3 +29,7 @@ html.ios-app .hero-band-nodes { grid-template-columns: repeat(4, 1fr); }
 html.ios-app .cs-price,
 html.ios-app .cs-price-form { display: none !important; }
 html.ios-app .cs-ios-note { display: block !important; }
+
+/* استكشف ADAM: أسعار الجيمات والنوادي والمتاجر تظهر على الموقع فقط */
+html.ios-app .ax-price,
+html.ios-app .ax-price-li { display: none !important; }
