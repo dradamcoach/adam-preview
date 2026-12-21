@@ -29877,7 +29877,8 @@ document.getElementById('ob-next-btn').addEventListener('click', async function 
     };
     // تجربة مجانية 30 يوم — بس لحساب اتعمل لوحده من صفحة التعريف
     if (onboardingIsNewSignup) {
-      clientPayload.trialStartedAt = new Date().toISOString().slice(0, 10);
+      /* التاريخ المحلي مش UTC: بين ١٢ و٢ الصبح كان بيتسجل تاريخ أمس */
+      clientPayload.trialStartedAt = dateStamp(new Date());
       /* جه من لينك صاحبه؟ بنسجّل مين دعاه عشان صاحب المنصة يكافئ الاتنين */
       const inviter = await socInviterFromLink();
       if (inviter && inviter.email !== onboardingEmail) {
@@ -39111,7 +39112,7 @@ async function loadLeadsAdmin() {
             onboarded: false,
             fromLead: true,
             createdBy: authEmailLower(),
-            trialStartedAt: new Date().toISOString().slice(0, 10),
+            trialStartedAt: dateStamp(new Date()),
             createdAt: new Date().toISOString()
           }, { merge: true });
           await updateDoc(doc(db, 'leads', lead.id), { accepted: true, contacted: true });
