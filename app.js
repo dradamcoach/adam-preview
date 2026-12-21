@@ -35072,6 +35072,7 @@ function resetInjuryForm() {
   injuryScanBox.classList.add('hidden');
   injuryScanLabel.textContent = t('choose_scan');
   injuryMessage.textContent = '';
+  injuryRecipientsReset();
   refreshHotspots();
 }
 
@@ -35154,6 +35155,124 @@ async function loadInjuryHistory() {
   }
 }
 
+
+/* ---------------------------- اختيار مستلم البلاغ ----------------------------
+   العميل بيختار البلاغ يروح لمين: مدربه/فريقه (محدَّدين مسبقًا) + أي متخصص
+   تأهيل أو علاج طبيعي أو عظام مسجل على المنصة. الاختيار بيتحط في staff
+   بتاع البلاغ، فالـfetch (array-contains) والـnotify بيشتغلوا زي ما هما. */
+var INJURY_RECIPIENT_SPECS = ['rehab', 'physio', 'ortho'];
+var injuryRecipients = null;
+
+function injuryRecipientsBox() {
+  var box = document.getElementById('injury-recipients-box');
+  if (box) return box;
+  /* الشاشة الجديدة wizard: البلوك بيتحط في الخانة اللي موديول injury-map
+     بيرسمها في خطوة الملخص قبل زر الإرسال. لو الموديول مش مركّب (الشاشة القديمة)
+     بنرجع لزر الإرسال القديم. */
+  var slot = injuryScreen.querySelector('[data-recipients]');
+  if (!slot) {
+    /* موديول injury-map مش بيرسم خانة لسه: نعملها بنفسنا قبل زر الإرسال
+       في خطوة الملخص، فالبلوك يبقى في مكانه الصح من غير ما نلمس الموديول. */
+    var cta = injuryScreen.querySelector('button.inj-cta[data-act="send"]') ||
+              injuryScreen.querySelector('button.inj-cta[data-act="reset"]');
+    if (!cta || !cta.parentNode) return null;
+    slot = document.createElement('div');
+    slot.setAttribute('data-recipients', '');
+    cta.parentNode.insertBefore(slot, cta);
+  }
+  box = document.createElement('div');
+  box.id = 'injury-recipients-box';
+  box.style.cssText = 'margin:12px 0;padding:12px;border:1px solid #2f3a34;border-radius:14px';
+  slot.appendChild(box);
+  return box;
+}
+
+function injuryRecipientsReset() {
+  injuryRecipients = null;
+  var box = document.getElementById('injury-recipients-box');
+  if (box) box.innerHTML = '';
+}
+
+async function injuryRecipientsRender() {
+  var box = injuryRecipientsBox();
+  if (!box) return;
+  box.innerHTML = '';
+  var list = [];
+  try {
+    var snap = await getDocsCached('providers');
+    snap.forEach(function (d) {
+      var data = d.data() || {};
+      var specs = providerSpecialties(data);
+      var hit = specs.filter(function (k) { return INJURY_RECIPIENT_SPECS.indexOf(k) !== -1; });
+      if (!hit.length) return;
+      var email = String(d.id || data.email || '').toLowerCase();
+      if (!email) return;
+      list.push({ email: email, name: data.name || email, specs: hit });
+    });
+  } catch (error) { list = []; }
+
+  var team = staffListOf(clientRecord).filter(Boolean);
+  if (injuryRecipients === null) {
+    injuryRecipients = {};
+    team.forEach(function (e) { injuryRecipients[e] = true; });
+  }
+
+  if (!list.length && !team.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+
+  var title = document.createElement('p');
+  title.style.cssText = 'margin:0 0 8px;font-weight:600';
+  title.textContent = lang === 'ar' ? 'تحب البلاغ يروح لمين؟' : 'Who should this report go to?';
+  box.appendChild(title);
+
+  var hint = document.createElement('p');
+  hint.style.cssText = 'margin:0 0 8px;font-size:12px;opacity:.7';
+  hint.textContent = lang === 'ar'
+    ? 'مدربك وفريقك محدَّدين مسبقًا — تقدر تزوّد عليهم متخصص إصابات.'
+    : 'Your coach and team are pre-selected — you can add an injury specialist.';
+  box.appendChild(hint);
+
+  var rows = [], seen = {};
+  team.forEach(function (e) { if (!seen[e]) { seen[e] = 1; rows.push({ email: e, name: e, specs: [] }); } });
+  list.forEach(function (p) { if (!seen[p.email]) { seen[p.email] = 1; rows.push(p); } });
+
+  rows.forEach(function (p) {
+    var label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!injuryRecipients[p.email];
+    cb.addEventListener('change', function () {
+      if (cb.checked) injuryRecipients[p.email] = true; else delete injuryRecipients[p.email];
+    });
+    var span = document.createElement('span');
+    var specTxt = p.specs.map(function (k) { return specialtyName(k); }).join(' · ');
+    span.textContent = p.name + (specTxt ? ' — ' + specTxt : '');
+    label.appendChild(cb);
+    label.appendChild(span);
+    box.appendChild(label);
+  });
+}
+
+function injuryRecipientsChosen() {
+  if (!injuryRecipients) return [];
+  return Object.keys(injuryRecipients).filter(function (k) { return injuryRecipients[k]; });
+}
+
+/* الموديول بيعيد رسم الخطوات، فالخانة بتتبني من جديد كل خطوة —
+   نراقب ظهورها ونملاها بالاختيار الحالي من غير ما نضيّع اختيار العميل. */
+var injuryRecipientsObserver = null;
+function injuryRecipientsWatch() {
+  if (injuryRecipientsObserver || !window.MutationObserver) return;
+  injuryRecipientsObserver = new MutationObserver(function () {
+    if (document.getElementById('injury-recipients-box')) return;
+    if (!injuryScreen.querySelector('button.inj-cta[data-act="send"]') &&
+        !injuryScreen.querySelector('button.inj-cta[data-act="reset"]')) return;
+    injuryRecipientsRender();
+  });
+  injuryRecipientsObserver.observe(injuryScreen, { childList: true, subtree: true });
+}
+
 document.getElementById('injury-submit-btn').addEventListener('click', async function () {
   if (!selectedInjuryParts.length) {
     injuryMessage.textContent = t('need_injury_parts');
@@ -35162,9 +35281,13 @@ document.getElementById('injury-submit-btn').addEventListener('click', async fun
 
   injuryMessage.textContent = t('saving');
   try {
-    const reportedParts = await writeInjuryReport(selectedInjuryParts, injuryDesc.value.trim());
-    setStatusMessage(injuryMessage, t('injury_saved'), 'success');
-    notifyInjuryReport(reportedParts);
+    const chosenStaff = injuryRecipients ? injuryRecipientsChosen() : null;
+    const reportedParts = await writeInjuryReport(selectedInjuryParts, injuryDesc.value.trim(), chosenStaff ? { staff: chosenStaff } : {});
+    const nobodyChosen = chosenStaff && chosenStaff.length === 0;
+    setStatusMessage(injuryMessage, nobodyChosen
+      ? (lang === 'ar' ? 'اتسجل بلاغك — بس لسه محتاج حد ياخده. اختار متخصص من القايمة فوق.' : 'Your report is saved — but nobody has picked it up yet. Pick a specialist above.')
+      : t('injury_saved'), nobodyChosen ? '' : 'success');
+    notifyInjuryReport(reportedParts, chosenStaff);
     resetInjuryForm();
     if (injuryFilesPicker) injuryFilesPicker.reset();
     loadInjuryHistory();
@@ -35303,6 +35426,8 @@ function openInjuryScreen(ctx) {
   resetInjuryForm();
   ensureRegionLabels();
   injuryHistoryBlockRender();
+  injuryRecipientsRender();
+  injuryRecipientsWatch();
 }
 
 function injuryMapBack() {
@@ -35311,8 +35436,9 @@ function injuryMapBack() {
   showScreen(backToSquad ? sqScreen() : clientScreen);
 }
 
-function notifyInjuryReport(parts) {
-  notify(teamEmailsOf(clientRecord).concat(injurySquadCtx ? injurySquadCtx.staff : []).filter(function (e, i, all) { return e && all.indexOf(e) === i; }), 'injury_new', {
+function notifyInjuryReport(parts, recipients) {
+  var base = (Array.isArray(recipients) && recipients.length) ? recipients.slice() : teamEmailsOf(clientRecord);
+  notify(base.concat(injurySquadCtx ? injurySquadCtx.staff : []).filter(function (e, i, all) { return e && all.indexOf(e) === i; }), 'injury_new', {
     target: 'client', about: clientEmail, aboutName: clientName || '',
     params: function () {
       return { name: clientName || clientEmail, parts: parts.map(bodyPartName).join(lang === 'ar' ? '، ' : ', ') };
@@ -35343,7 +35469,8 @@ async function writeInjuryReport(parts, description, extra) {
 async function injuryMapSubmit(report) {
   const parts = ((report && report.bodyParts) || []).slice();
   const description = [report.summary, report.note].filter(Boolean).join('\n');
-  await writeInjuryReport(parts, description, {
+  const chosenStaff = injuryRecipients ? injuryRecipientsChosen() : null;
+  const extra = {
     injuryMap: {
       regions: report.regions || [],
       place: report.place || '',
@@ -35353,8 +35480,10 @@ async function injuryMapSubmit(report) {
       note: report.note || '',
       clinicalDecision: null
     }
-  });
-  notifyInjuryReport(parts);
+  };
+  if (chosenStaff) extra.staff = chosenStaff;
+  await writeInjuryReport(parts, description, extra);
+  notifyInjuryReport(parts, chosenStaff);
   resetInjuryForm();
   if (injuryFilesPicker) injuryFilesPicker.reset();
   loadInjuryHistory();
