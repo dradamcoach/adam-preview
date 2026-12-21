@@ -8267,16 +8267,22 @@ function rehabHasContent(data) {
  * الكوتش ضايفه بنفسه فده اتفاق مباشر بينهم ومش خاضع للتجربة.
  */
 const TRIAL_DAYS = 30;
-const FREE_MODE = true;
+/* التجربة رجعت شغالة. الحسابات اللي اتسجلت قبل التاريخ ده بتفضل مفتوحة
+   بالكامل من غير تاريخ انتهاء — عشان محدش شغال على الموقع دلوقتي يتقفل. */
+const TRIAL_FROM = '2026-12-22';
 
 function trialDaysLeft(clientData) {
-  /* الموقع مجاني دلوقتي: مفيش تجربة 30 يوم ولا قفل. لما نفعّل الاشتراك بعدين نقفل المفتاح ده */
-  if (FREE_MODE) return null;
   if (!clientData || !clientData.trialStartedAt) return null;
   const start = new Date(clientData.trialStartedAt);
   if (isNaN(start.getTime())) return null;
+  /* أي حساب بدأ قبل تاريخ تشغيل التجربة = حساب قديم، مالوش تجربة ولا قفل */
+  const from = new Date(TRIAL_FROM + 'T00:00:00');
+  if (!isNaN(from.getTime()) && start.getTime() < from.getTime()) return null;
+  /* الحساب اللي ضافه مدرب بنفسه مش خاضع للتجربة */
+  if (clientData.addedByCoach || clientData.createdBy) return null;
   const passed = Math.floor((Date.now() - start.getTime()) / 86400000);
-  return TRIAL_DAYS - passed;
+  /* متسيبش التاريخ المستقبلي يدي أيام زيادة */
+  return Math.min(TRIAL_DAYS, TRIAL_DAYS - passed);
 }
 
 function isTrialExpired(clientData) {
