@@ -1,0 +1,192 @@
+/* December mobile audit: keep app chrome outside content and use the theme accent. */
+body {
+  --resolved-safe-top: env(safe-area-inset-top, 0px);
+  --resolved-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --resolved-safe-left: env(safe-area-inset-left, 0px);
+  --resolved-safe-right: env(safe-area-inset-right, 0px);
+  --appbar-space: 0px;
+  padding-left: max(16px, calc(var(--occupied-left, 0px) + 6px), var(--resolved-safe-left));
+  padding-right: max(16px, calc(var(--occupied-right, 0px) + 6px), var(--resolved-safe-right));
+}
+.site-tools { display: contents; }
+body.on-client .site-tools, body.on-progress .site-tools {
+  width: min(100%, 520px);
+  margin: 0 auto 4px;
+  display: flex;
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+}
+body.on-client .site-tools button, body.on-progress .site-tools button {
+  position: relative;
+  inset: auto;
+  min-height: 40px;
+  flex: 0 0 auto;
+}
+body.on-client:not(.self-build):not(.focus-open):not(.sheet-open)::after { content: none; }
+body.on-client, body.on-progress {
+  padding-top: calc(12px + var(--resolved-safe-top) + var(--occupied-top, 0px));
+  padding-bottom: calc(max(var(--appbar-space), var(--resolved-safe-bottom)) + var(--occupied-bottom, 0px) + 18px);
+}
+body:not(.on-client):not(.on-progress) {
+  padding-top: calc(34px + var(--occupied-top, 0px));
+  padding-bottom: calc(60px + var(--occupied-bottom, 0px));
+}
+body:not(.on-client):not(.on-progress) .site-tools button {
+  top: calc(12px + var(--occupied-top, 0px));
+}
+body.on-client #client-screen { padding-bottom: 16px; }
+#client-appbar { inset-inline: max(6px, env(safe-area-inset-left, 0px)) max(6px, env(safe-area-inset-right, 0px)); }
+
+/* Mode bars and minimized tools are in-flow unless dragged to a screen edge. */
+#site-mode-status { width: min(100%, 520px); margin: 0 auto; }
+#site-mode-status:empty, #training-video-entry:empty { display: none; }
+#site-mode-status .preview-bar, .edge-dock {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  position: relative;
+  inset: auto;
+  transform: none;
+  z-index: auto;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 12px;
+  padding: 4px;
+  margin: 8px auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: none;
+}
+#site-mode-status .preview-bar .preview-note, #site-mode-status .preview-bar .cpv-note { min-width: 0; white-space: normal; padding-inline: 5px; }
+.edge-dock [data-i], #site-mode-status .preview-bar .preview-exit, #site-mode-status .preview-bar .cpv-exit, .edge-dock .am-resume, .edge-dock .am-pill-x {
+  font: inherit;
+  background: var(--field);
+  color: var(--brand);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  width: auto;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 3px 7px;
+  margin: 0;
+  cursor: pointer;
+  box-shadow: none;
+}
+.edge-dock [data-i] svg { display: block; width: 16px; height: 16px; }
+.edge-dock .dock-handle { touch-action: none; cursor: grab; user-select: none; }
+.edge-dock .dock-handle:active { cursor: grabbing; }
+.edge-dock:not([data-dock-edge]) .dock-reset { display: none; }
+#site-mode-status .edge-dock[data-dock-edge], .edge-dock[data-dock-edge], #site-mode-status .edge-dock.dock-dragging, .edge-dock.dock-dragging {
+  position: fixed;
+  z-index: 90;
+  left: var(--dock-x, 0px);
+  top: var(--dock-y, 0px);
+  margin: 0;
+  max-width: min(calc(100vw - 12px), 420px);
+}
+#site-mode-status .edge-dock:is([data-dock-edge="left"],[data-dock-edge="right"]), .edge-dock:is([data-dock-edge="left"],[data-dock-edge="right"]) {
+  flex-direction: column;
+  max-width: 52px;
+  padding: 3px 2px;
+  gap: 3px;
+}
+.edge-dock:is([data-dock-edge="left"],[data-dock-edge="right"]) .dock-detail { display: none; }
+.edge-dock:is([data-dock-edge="left"],[data-dock-edge="right"]) .am-resume { font-size: 11px; max-width: 46px; padding-inline: 2px; }
+.edge-dock:is([data-dock-edge="left"],[data-dock-edge="right"]) :is(.preview-exit,.cpv-exit,.fx-mini-go) { max-width: 44px; white-space: normal; font-size: 10px; padding-inline: 2px; }
+
+/* Nutrition */
+#cnut-water, #water-beads { --sec: var(--brand); }
+#cnut-water { background: color-mix(in srgb, var(--brand) 5%, var(--surface)); }
+#cnut-water .water-count.all-done { color: var(--brand); }
+#water-beads { gap: 5px; }
+#water-beads .bead { flex: 0 0 auto; }
+#cnut-meals .food-macros { display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
+#cnut-meals .food-macros bdi { white-space: nowrap; unicode-bidi: isolate; color: var(--muted); }
+
+/* Workout */
+#client-training .section-block { --sec: var(--brand) !important; }
+#client-training .exc-card { --sec: var(--brand) !important; }
+#client-training .exc-photo.adam-exercise-art { object-fit: contain; }
+#client-training .workout-glyph { background: var(--surface-2); color: var(--brand); }
+#start-session-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+#start-session-btn svg { height: 18px; width: 18px; flex: none; }
+.workout-set-hint { margin-block-start: 8px; color: var(--muted); font-size: .75rem; line-height: 1.5; }
+.workout-set-beads { margin-top: 6px; }
+#training-video-entry .am-ex-entry { justify-content: center; gap: 8px; min-height: 44px; }
+#training-video-entry .am-ex-entry .ui-icon { width: 20px; height: 20px; object-fit: contain; }
+#focus-mini.edge-dock:not([data-dock-edge]):not(.dock-dragging) { position: relative; inset: auto; width: 100%; }
+/* بره تبويب التمرين: المصغّر يفضل ظاهر فوق المحتوى وفوق شريط التنقل */
+body > #focus-mini.edge-dock:not([data-dock-edge]):not(.dock-dragging) {
+  position: fixed;
+  z-index: 90;
+  inset: auto auto calc(var(--appbar-space, 0px) + 12px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  width: min(calc(100vw - 24px), 420px);
+  justify-content: space-between;
+}
+body > #focus-mini.edge-dock[data-dock-edge],
+body > #focus-mini.edge-dock.dock-dragging {
+  inset: auto;
+  left: var(--dock-x, 0px);
+  top: var(--dock-y, 0px);
+  transform: none;
+  width: auto;
+}
+#focus-mini.edge-dock .fx-mini-go { white-space: normal; }
+#fx-quick-min {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#fx-quick-min svg { width: 18px; height: 18px; color: var(--brand); }
+/* المحتوى ياخد مساحة تحتيه وهو طاير فوق الشاشة */
+body.mini-floating #client-screen { padding-bottom: calc(var(--appbar-space, 0px) + 76px); }
+
+/* Progress */
+#progress-tabs { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-inline: contain; padding: 4px; gap: 5px; scrollbar-width: thin; scrollbar-color: var(--muted) var(--field); }
+#progress-tabs .tab { min-height: 44px; width: auto; min-width: max-content; flex: 0 0 auto; padding: 6px 11px; border: 1px solid transparent; border-radius: 11px; }
+#progress-tabs .tab.active { color: var(--brand); border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--field)); }
+#progress-summary img.adam-empty-img { height: 86px; margin: 8px auto; }
+#progress-inbody .ib-ai-btn { gap: 7px; border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--field)); color: var(--ink); }
+#progress-inbody .ib-ai-btn .ui-icon { color: var(--brand); }
+.ib-date-field {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-width: 0;
+  min-height: 48px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ib-date-field:focus-within { border-color: var(--brand); }
+#progress-inbody .ib-date-field #ib-date { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#ib-date::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; }
+
+#training-video-entry .am-ex-entry {
+  border-color: color-mix(in srgb, var(--brand) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--brand) 10%, var(--field)) !important;
+}
+#focus-log-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#focus-log-toggle .ui-icon, #progress-inbody .ib-ai-btn .ui-icon { width: 19px; height: 19px; flex: none; object-fit: contain; }
+#progress-inbody [data-t="ib_ai_hint"] { margin-block: 4px 12px; line-height: 1.65; overflow-wrap: anywhere; }
+#client-training .adam-exercise-art[src*="/ex_arm_circles.svg"], #client-training .adam-exercise-art[src*="/ex_band_pull_apart.svg"] { filter: grayscale(1) invert(.9); }

@@ -7,6 +7,7 @@
 import { JOURNEYS, GOVERNORATES, EVENT_TYPES, INJURY_AREAS, DIETS, GOALS, GOAL_KEYWORDS } from './adam-plus-data.js';
 import { SPORTS, SPORT_GROUPS, SPORT_TEMPLATES } from './sports.js';
 import { EXERCISE_LIBRARY } from './exercise-library.js';
+import { UNIFIED_EXERCISES } from './library/exercises-unified.js?v=2';
 import { EXERCISE_WEBP } from './library/exercise-webp.js';
 import { FOOD_LIBRARY, FOOD_SERVINGS, FOOD_CATEGORIES } from './food-library.js';
 import { NUTRITION_PROGRAMS } from './nutrition-programs.js';
@@ -44,7 +45,35 @@ const nameOf = (o) => (lang() === 'en' ? (o.en || o.ar) : (o.ar || o.en)) || '';
 const SPORT_BY_ID = {}; SPORTS.forEach((s) => { SPORT_BY_ID[s.id] = s; });
 const GOV_BY_ID = {}; GOVERNORATES.forEach((g) => { GOV_BY_ID[g[0]] = g; });
 const FOOD_BY_ID = {}; let foodsAll = FOOD_LIBRARY.slice(); foodsAll.forEach((f) => { FOOD_BY_ID[f.id] = f; });
-const EX_BY_ID = {}; let exAll = EXERCISE_LIBRARY.slice(); exAll.forEach((e) => { EX_BY_ID[e.id] = e; });
+/* نفس الكتالوج الموحّد اللي المكتبة والبحث والقوالب بيقروا منه — باني الخطة
+   محتاج category/equipment/primaryMuscles/secondaryMuscles بنفس الأسماء،
+   فبنحوّل الحقول مرة واحدة هنا بدل ما كل مكان يعمل تحويله. */
+const EX_BY_ID = {};
+let exAll = UNIFIED_EXERCISES.map((e) => ({
+  id: e.id,
+  name: { ar: e.ar || e.en || '', en: e.en || e.ar || '' },
+  category: e.cat || 'strength',
+  equipment: e.eq || '',
+  primaryMuscles: e.pm || [],
+  secondaryMuscles: e.sm || []
+}));
+/* الكتالوج نفسه شايل aliases في e.ids (١٤١٤ مفتاح لـ١٣٥٧ عنصر) — بنبني منهم
+   كل المفاتيح، فالخطط المحفوظة بالـid القديم بتفضل تلاقي تمرينها. */
+exAll.forEach((e) => { EX_BY_ID[e.id] = e; (e.ids || []).forEach((alt) => { if (alt && !EX_BY_ID[alt]) EX_BY_ID[alt] = e; }); });
+
+/* ٨ تمارين كانت في فهرس المكتبة القديم (اللي الخطط المحفوظة ممكن تكون شايلاها)
+   ومش موجودة في الكتالوج الموحّد. alias صريح — lookup بس، مش عرض. */
+const EX_ALIAS = {
+  ad_a_skip: 'dr_trk_a_skip',
+  ad_b_skip: 'dr_trk_b_skip',
+  ad_strides: 'dr_trk_stride',
+  ad_butt_kicks: 'dr_trk_butt_kicks',
+  ad_hill_sprint: 'dr_trk_hill_sprint',
+  ad_wicket_run: 'dr_trk_wicket_run',
+  wg_high_knees: 'dr_trk_high_knees',
+  ek_tate_press_with_dumbbell: 'ek_tate_press'
+};
+Object.keys(EX_ALIAS).forEach((oldId) => { const t = EX_BY_ID[EX_ALIAS[oldId]]; if (t && !EX_BY_ID[oldId]) EX_BY_ID[oldId] = t; });
 let programsAll = NUTRITION_PROGRAMS.slice();
 const WEEKDAYS = [['السبت', 'Saturday'], ['الأحد', 'Sunday'], ['الاثنين', 'Monday'], ['الثلاثاء', 'Tuesday'], ['الأربعاء', 'Wednesday'], ['الخميس', 'Thursday'], ['الجمعة', 'Friday']];
 const SHORT_AR = ['سبت', 'حد', 'اثنين', 'ثلاث', 'أربع', 'خميس', 'جمعة'];
@@ -348,7 +377,8 @@ async function viewEvents(body) {
   let h = '<div class="ap-row"><b>' + esc(L('اصعد مع الناس', 'Go out with people')) + '</b><button type="button" class="ap-btn small" id="ap-newev">+ ' + esc(L('نظّم طلعة', 'Organise')) + '</button></div>';
   h += chips([['', L('الكل', 'All')]].concat(EVENT_TYPES.map((t) => [t[0], L(t[1], t[2])])), f.type, 'evtype');
   h += '<div class="ap-two"><select id="ap-evgov" class="ap-select">' + govOptions(f.gov, true) + '</select><select id="ap-evsport" class="ap-select">' + sportOptions(f.sport, true) + '</select></div>';
-  if (err) h += '<div class="ap-warn">' + esc(L('الطلعات غير مفعّلة على هذا الحساب بعد. ستعمل بمجرد ضبط الصلاحيات.', 'Events are not enabled for this account yet. They will work once permissions are set up.')) + '</div>';
+  if (err && !EMAIL) h += '<div class="ap-warn">' + esc(L('سجّل حسابك مجانًا لتشاهد الطلعات القريبة منك وتنضم إليها.', 'Sign up for free to see events near you and join them.')) + '</div>';
+  else if (err) h += '<div class="ap-warn">' + esc(L('الطلعات غير مفعّلة على هذا الحساب بعد. ستعمل بمجرد ضبط الصلاحيات.', 'Events are not enabled for this account yet. They will work once permissions are set up.')) + '</div>';
   h += list.length ? '<div class="ap-list">' + list.map(evCard).join('') + '</div>' : '<div class="ap-empty"><p>' + esc(L('لا توجد طلعات قادمة بهذه الفلاتر. كن أول من ينظّم!', 'No upcoming events for these filters. Be the first to organise one!')) + '</p></div>';
   body.innerHTML = h;
   $('#ap-newev', body).addEventListener('click', () => { sub.evForm = true; draw(); });
@@ -1077,7 +1107,7 @@ function viewChalDetail(body, c) {
 /* ================================================================ مشغّل التايمر (إطالة + 10 دقايق) */
 let playT = null, wakeLock = null, actx = null;
 // صورة التمرين المتحركة (WebP) لو موجودة، وإلا الرسمة
-function exPic(e) { return !e ? '' : (EXERCISE_WEBP[e.id] || (e.m ? 'media/' + e.m + '.svg' : '')); }
+function exPic(e) { return !e ? '' : (EXERCISE_WEBP[e.id] || e.p || (e.m ? 'media/' + e.m + '.svg' : '')); }
 function libThumb(id) { if (!id || !libEx) return ''; return exPic(libEx.find((x) => x.id === id)); }
 function stretchSteps(rt) {
   const out = []; const hold = rt.hold || 40;
@@ -1431,7 +1461,8 @@ function dockUpdate() {
 /* ================================================================ الأغاني */
 function viewMusic(body) {
   const link = musicLinkNow(); const coach = plClean(coachLink());
-  let h = guestBanner();
+  /* شريط الزائر تضيفه دالة العرض العامة فوق كل تبويب، فلا نكرره هنا */
+  let h = '';
   h += '<div class="ap-sec"><b>' + esc(L('أغاني التمرين', 'Workout music')) + '</b></div><div class="ap-card"><p class="ap-p">' + esc(L('الصق رابط قائمة أغانٍ من Spotify أو يوتيوب أو أنغامي أو SoundCloud، وستعمل في مشغّل صغير يمكنك تحريكه في الشاشة وتركه يعمل أثناء التنقل أو التمرين.', 'Paste a playlist link from Spotify, YouTube, Anghami or SoundCloud. It plays in a small player you can drag around and leave running while you browse or train.')) + '</p>';
   h += '<div class="apd-in" style="margin:10px 0"><input id="mu-link" type="url" inputmode="url" placeholder="https://" value="' + esc((plus.music && plus.music.link) || '') + '"><button type="button" id="mu-save">' + esc(L('احفظ وشغّل', 'Save and play')) + '</button></div>';
   h += '<div class="ap-actions">' + (link ? '<button type="button" class="ap-btn" id="mu-play">' + esc(L('شغّل المشغّل', 'Open player')) + '</button>' : '') + (coach && coach !== link ? '<button type="button" class="ap-btn ghost" id="mu-coach">' + esc(L('استخدم قائمة مدربك', 'Use my coach playlist')) + '</button>' : '') + (plus.music && plus.music.link ? '<button type="button" class="ap-btn ghost danger" id="mu-clear">' + esc(L('احذف الرابط', 'Remove link')) + '</button>' : '') + '</div></div>';
@@ -2173,12 +2204,12 @@ function viewMe(body) {
   h += '<div class="ap-sec"><b>' + esc(L('بياناتك', 'About you')) + '</b></div><div class="ap-card ap-form">';
   h += '<div class="ap-q" style="display:flex;align-items:center;gap:12px"><div style="width:72px;height:72px;border-radius:50%;overflow:hidden;background:rgba(127,127,127,.2);display:flex;align-items:center;justify-content:center;font-size:30px;flex:none">' + (d.photo ? '<img src="' + esc(d.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : '👤') + '</div><div><button type="button" class="ap-btn ghost small" id="me-photo-b">' + esc(d.photo ? L('غيّر الصورة', 'Change photo') : L('أضف صورة', 'Add photo')) + '</button>' + (d.photo ? ' <button type="button" class="ap-btn ghost small" id="me-photo-x">' + esc(L('احذف', 'Remove')) + '</button>' : '') + '<input id="me-photo" type="file" accept="image/*" hidden></div></div>';
   h += '<label>' + esc(L('الاسم', 'Name')) + '<input id="me-name" type="text" maxlength="40" value="' + esc(d.name) + '"></label>';
-  h += '<label>' + esc(L('رقم التليفون (اختياري)', 'Phone number (optional)')) + '<input id="me-phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" placeholder="01xxxxxxxxx" value="' + esc(d.phone || '') + '"></label><small class="mu">' + esc(L('الصورة والرقم محفوظان لحسابك فقط ولا يظهران لأي شخص آخر.', 'Photo and number are kept on your account only and are not shown to anyone else.')) + '</small>';
+  h += '<label>' + esc(L('رقم الهاتف (اختياري)', 'Phone number (optional)')) + '<input id="me-phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" placeholder="01xxxxxxxxx" value="' + esc(d.phone || '') + '"></label><small class="mu">' + esc(L('الصورة والرقم محفوظان لحسابك فقط ولا يظهران لأي شخص آخر.', 'Photo and number are kept on your account only and are not shown to anyone else.')) + '</small>';
   h += '<div class="ap-q"><b>' + esc(L('الجنس', 'Sex')) + '</b>' + chips([['m', L('ذكر', 'Male')], ['f', L('أنثى', 'Female')]], d.sex, 'mes') + '</div>';
   h += '<div class="ap-three"><label>' + esc(L('السن', 'Age')) + '<input id="me-age" type="number" min="10" max="90" value="' + d.age + '"></label><label>' + esc(L('الوزن (كجم)', 'Weight (kg)')) + '<input id="me-w" type="number" min="30" max="250" value="' + d.weight + '"></label><label>' + esc(L('الطول (سم)', 'Height (cm)')) + '<input id="me-h" type="number" min="100" max="230" value="' + d.height + '"></label></div>';
   h += '<div class="ap-q"><b>' + esc(L('مستوى النشاط', 'Activity level')) + '</b>' + chips(ACT.map((a) => [a[0], L(a[1], a[2])]), d.act, 'mea') + '</div>';
   h += '<div class="ap-q"><b>' + esc(L('هدفك', 'Goal')) + '</b>' + chips([['lose', L('تنزيل وزن', 'Lose weight')], ['maintain', L('تثبيت', 'Maintain')], ['gain', L('زيادة عضل', 'Gain muscle')]], d.goal, 'meg') + '</div>';
-  h += '<div class="ap-actions"><button type="button" class="ap-btn" id="me-save">' + esc(L('احفظ', 'Save')) + '</button>' + (sub.first && !plus.profile ? '<button type="button" class="ap-btn ghost" id="me-skip">' + esc(L('اتخطّى', 'Skip')) + '</button>' : '') + '</div>';
+  h += '<div class="ap-actions"><button type="button" class="ap-btn" id="me-save">' + esc(L('احفظ', 'Save')) + '</button>' + (sub.first && !plus.profile ? '<button type="button" class="ap-btn ghost" id="me-skip">' + esc(L('تخطَّ', 'Skip')) + '</button>' : '') + '</div>';
   if (plus.profile) {
     const bmi = d.weight / Math.pow(d.height / 100, 2);
     h += '<div class="ap-macros"><div><b>' + bmi.toFixed(1) + '</b><small>BMI</small></div><div><b>' + calcTarget(Object.assign({}, d, { weight: Number(d.weight), height: Number(d.height), age: Number(d.age) })) + '</b><small>' + esc(L('سعرة مقترحة', 'kcal target')) + '</small></div><div><b>' + (220 - Number(d.age)) + '</b><small>' + esc(L('أقصى نبض تقديري', 'est. max HR')) + '</small></div></div><small class="mu">' + esc(L('أرقام تقديرية للياقة العامة.', 'Estimates for general fitness.')) + '</small>';
@@ -2191,7 +2222,7 @@ function viewMe(body) {
   h += '<div class="ap-q"><b>' + esc(L('إحماء قبل كل تمرين', 'Warm-up before every workout')) + '</b>' + chips([['1', L('نعم', 'Yes')], ['0', L('لا', 'No')]], c.warm ? '1' : '0', 'mewm') + '</div>';
   h += '<div class="ap-actions"><button type="button" class="ap-btn ghost" id="me-test">' + esc(L('جرّب الصوت', 'Test sound')) + '</button></div></div>';
   h += '<div class="ap-art" data-art="pulse"></div><div class="ap-sec"><b>' + esc(L('ربط الساعة بالبلوتوث', 'Connect a watch via Bluetooth')) + '</b></div><div class="ap-card"><div id="ap-php" class="ap-php">' + hrHtml() + '</div>';
-  h += '<p class="ap-p">' + esc(L('هنقرا نبضك لايف أثناء التمرين ونعرض منطقة المجهود ومتوسط النبض بعد الجلسة.', 'We read your heart rate live during workouts and show the effort zone and the session average.')) + '</p>';
+  h += '<p class="ap-p">' + esc(L('نقرأ نبضك مباشرةً أثناء التمرين، ونعرض منطقة المجهود ومتوسط النبض بعد الجلسة.', 'We read your heart rate live during workouts and show the effort zone and the session average.')) + '</p>';
   h += '<div class="ap-step"><div class="ap-wk">1</div><div class="ap-st"><span class="ap-p">' + esc(L('على الساعة فعّل "بث النبض" (Garmin: Broadcast Heart Rate، Amazfit/Zepp: مشاركة النبض، Huawei: مشاركة بيانات النبض، وPolar/Wahoo وأحزمة الصدر تعمل مباشرة).', 'On the watch enable heart-rate broadcast (Garmin: Broadcast Heart Rate, Amazfit/Zepp and Huawei: share heart rate; Polar/Wahoo chest straps work directly).')) + '</span></div></div>';
   h += '<div class="ap-step"><div class="ap-wk">2</div><div class="ap-st"><span class="ap-p">' + esc(L('افتح ADAM على Chrome في أندرويد أو الكمبيوتر، وابدأ أي تمرين واضغط "وصّل الساعة" واختر ساعتك.', 'Open ADAM in Chrome on Android or desktop, start a workout, tap "Connect watch" and pick your watch.')) + '</span></div></div>';
   h += '<div class="ap-step"><div class="ap-wk">3</div><div class="ap-st"><span class="ap-p">' + esc(L('آيفون وSafari لا يدعمان بلوتوث الويب. ساعة Apple لا تبث النبض بنفسها وتحتاج إلى تطبيق بث آخر.', 'iPhone and Safari do not support Web Bluetooth. Apple Watch does not broadcast heart rate by itself and needs a separate broadcasting app.')) + '</span></div></div>';
@@ -2285,8 +2316,27 @@ function gather(body, d) { const fl = {}; $$('[data-flag]', body).forEach((c) =>
 
 /* ================================================================ المكتبة */
 const MUS = { chest: ['صدر', 'Chest'], shoulders: ['كتف', 'Shoulders'], biceps: ['باي', 'Biceps'], triceps: ['ترايسبس', 'Triceps'], forearms: ['ساعد', 'Forearms'], abdominals: ['بطن', 'Abs'], quadriceps: ['فخذ أمامي', 'Quads'], hamstrings: ['فخذ خلفي', 'Hamstrings'], glutes: ['مؤخرة', 'Glutes'], calves: ['سمانة', 'Calves'], lats: ['ظهر عريض', 'Lats'], 'middle back': ['منتصف الظهر', 'Mid back'], 'lower back': ['أسفل الظهر', 'Lower back'], traps: ['تراباس', 'Traps'], neck: ['رقبة', 'Neck'], adductors: ['باطن الفخذ', 'Adductors'], abductors: ['خارج الفخذ', 'Abductors'] };
-const CATL = { strength: ['قوة', 'Strength'], core: ['بطن وكور', 'Core'], warmup: ['إحماء', 'Warm-up'], mobility: ['مرونة', 'Mobility'], rehab: ['تأهيل', 'Rehab'], athletic: ['أداء رياضي', 'Athletic'], functional: ['وظيفي', 'Functional'], stretching: ['إطالة', 'Stretching'], cardio: ['كارديو', 'Cardio'], plyometrics: ['بلايومترك', 'Plyometrics'], conditioning: ['تكييف', 'Conditioning'], testing: ['اختبارات', 'Testing'], tactical: ['تكتيك', 'Tactical'], speed: ['سرعة', 'Speed'] };
-const EQL = { 'body only': ['وزن الجسم', 'Bodyweight'], dumbbell: ['دمبل', 'Dumbbell'], barbell: ['بار', 'Barbell'], cable: ['كابل', 'Cable'], machine: ['جهاز', 'Machine'], bands: ['شريط مقاومة', 'Bands'], kettlebells: ['كيتل بيل', 'Kettlebell'], 'smith machine': ['سميث', 'Smith machine'], bench: ['بنش', 'Bench'], 'pullup bar': ['عقلة', 'Pull-up bar'], 'exercise ball': ['كرة', 'Exercise ball'], 'medicine ball': ['ميديسن بول', 'Medicine ball'], 'mini band': ['ميني باند', 'Mini band'], 'foam roll': ['فوم رولر', 'Foam roller'], other: ['أخرى', 'Other'] };
+const CATL = { agility: ['رشاقة', 'Agility'], track: ['جري ومضمار', 'Track'], crossfit: ['كروس فيت', 'CrossFit'], hyrox: ['هايروكس', 'HYROX'], strength: ['قوة', 'Strength'], core: ['بطن وكور', 'Core'], warmup: ['إحماء', 'Warm-up'], mobility: ['مرونة', 'Mobility'], rehab: ['تأهيل', 'Rehab'], athletic: ['أداء رياضي', 'Athletic'], functional: ['وظيفي', 'Functional'], stretching: ['إطالة', 'Stretching'], cardio: ['كارديو', 'Cardio'], plyometrics: ['بلايومترك', 'Plyometrics'], conditioning: ['تكييف', 'Conditioning'], testing: ['اختبارات', 'Testing'], tactical: ['تكتيك', 'Tactical'], speed: ['سرعة', 'Speed'] };
+const EQL = {
+  'body only': ['وزن الجسم', 'Bodyweight'], dumbbell: ['دمبل', 'Dumbbell'], barbell: ['بار', 'Barbell'],
+  cable: ['كابل', 'Cable'], machine: ['جهاز', 'Machine'], bands: ['شريط مقاومة', 'Bands'],
+  kettlebells: ['كيتل بيل', 'Kettlebell'], 'smith machine': ['سميث', 'Smith machine'], bench: ['بنش', 'Bench'],
+  'pullup bar': ['عقلة', 'Pull-up bar'], 'exercise ball': ['كرة', 'Exercise ball'],
+  'medicine ball': ['ميديسن بول', 'Medicine ball'], 'mini band': ['ميني باند', 'Mini band'],
+  'foam roll': ['فوم رولر', 'Foam roller'], other: ['أخرى', 'Other'],
+  /* قيم كانت بتطلع بالإنجليزي في واجهة عربية (tl بترجّع المفتاح الخام لو مش موجود) */
+  cones: ['مخاريط', 'Cones'], wall: ['حيطة', 'Wall'], sled: ['مزلقة', 'Sled'], box: ['بوكس', 'Box'],
+  plate: ['طارة وزن', 'Weight plate'], ladder: ['سلم رشاقة', 'Agility ladder'], hurdles: ['حواجز', 'Hurdles'],
+  suspension: ['حبال معلقة', 'Suspension'], landmine: ['لاندماين', 'Landmine'], bike: ['دراجة', 'Bike'],
+  'jump rope': ['حبل نط', 'Jump rope'], rower: ['جهاز تجديف', 'Rower'], 'e-z curl bar': ['بار متعرج', 'EZ curl bar'],
+  sandbag: ['ساندباج', 'Sandbag'], step: ['ستيب', 'Step'], 'battle rope': ['حبال مقاومة', 'Battle ropes'],
+  skierg: ['سكي إرج', 'SkiErg'], 'wall ball': ['وول بول', 'Wall ball'], rings: ['حلقات', 'Rings'],
+  bosu: ['بوسو', 'BOSU'], 'weight vest': ['سترة وزن', 'Weight vest'], parachute: ['باراشوت', 'Parachute'],
+  treadmill: ['مشاية', 'Treadmill'], 'balance board': ['لوح توازن', 'Balance board']
+};
+/* قيم مختلفة لنفس المعدة — بتتوحّد وقت التحميل، وبيانات الكتالوج مابتتلمسش */
+const EQ_ALIAS = { 'pull-up bar': 'pullup bar', 'ski erg': 'skierg', 'assault bike': 'bike', discs: 'plate' };
+function eqKey(v) { const k = String(v || '').trim().toLowerCase(); return EQ_ALIAS[k] || k; }
 const FCAT = { protein: ['بروتين', 'Protein'], dairy: ['ألبان', 'Dairy'], carb: ['نشويات', 'Carbs'], veg: ['خضار', 'Vegetables'], fruit: ['فاكهة', 'Fruit'], fat: ['دهون', 'Fats'], dish: ['أطباق', 'Dishes'], drink: ['مشروبات', 'Drinks'], supplement: ['مكملات', 'Supplements'] };
 const PGOAL = { lose_weight: ['تخسيس', 'Fat loss'], maintain: ['تثبيت', 'Maintain'], gain_muscle: ['زيادة عضل', 'Muscle gain'], gain: ['زيادة وزن', 'Weight gain'] };
 const SECL = { warmup: ['إحماء', 'Warm-up'], main: ['الأساسي', 'Main'], cardio: ['كارديو', 'Cardio'], mobility: ['مرونة', 'Mobility'], flexibility: ['إطالة', 'Stretching'] };
@@ -2296,12 +2346,29 @@ let libEx = null, libMedia = {}, libPromise = null, tplAll = SPORT_TEMPLATES.sli
 function loadLib() {
   if (libEx) return Promise.resolve();
   if (libPromise) return libPromise;
-  libPromise = import('./library/exercises-index.js?v=f8').then((m) => {
-    libMedia = m.LOCAL_MEDIA || {};
-    const seen = {}, out = [];
-    (m.EXERCISE_INDEX || []).forEach((r) => { seen[r.id] = 1; out.push({ id: r.id, name: r.n, category: r.c, primaryMuscles: r.pm || [], equipment: r.e, m: r.m || (libMedia[r.id] ? libMedia[r.id][0] : '') }); });
-    EXERCISE_LIBRARY.forEach((e) => { if (!seen[e.id]) out.push({ id: e.id, name: e.name, category: e.category, primaryMuscles: e.primaryMuscles || [], equipment: e.equipment, m: libMedia[e.id] ? libMedia[e.id][0] : '' }); });
-    libEx = out;
+  /* مصدر واحد للمكتبة: نفس الكتالوج الموحّد اللي شاشة المكتبة في app.js بتقراه.
+     الفهرس القديم بقى للميديا بس. */
+  libPromise = Promise.all([
+    import('./library/exercises-unified.js?v=2'),
+    import('./library/exercises-index.js?v=f8').catch(() => ({}))
+  ]).then(([u, m]) => {
+    libMedia = (m && m.LOCAL_MEDIA) || {};
+    /* الفهرس فيه m لكل صف (مسار SVG جوه media/)، وLOCAL_MEDIA فيه ٧٩ بس.
+       فبناخد الـm من الفهرس كمان، مش من LOCAL_MEDIA لوحدها. */
+    const idxM = {};
+    ((m && m.EXERCISE_INDEX) || []).forEach((r) => { if (r && r.id && r.m) idxM[r.id] = r.m; });
+    libEx = ((u && u.UNIFIED_EXERCISES) || []).map((e) => ({
+      id: e.id,
+      name: { ar: e.ar || e.en || '', en: e.en || e.ar || '' },
+      category: e.cat || 'strength',
+      primaryMuscles: e.pm || [],
+      equipment: eqKey(e.eq || ''),
+      /* m = اسم ملف SVG القديم (exPic بيبني منه media/<m>.svg). الصور الحديثة
+         بتيجي من EXERCISE_WEBP بالـid، فمش بنحط 'svg' هنا. */
+      m: libMedia[e.id] ? libMedia[e.id][0] : (idxM[e.id] || ''),
+      p: e.imgPath || ''
+    }));
+    if (!libEx.length) throw new Error('empty unified');
   }).catch(() => {
     libEx = EXERCISE_LIBRARY.map((e) => ({ id: e.id, name: e.name, category: e.category, primaryMuscles: e.primaryMuscles || [], equipment: e.equipment, m: '' }));
   });
@@ -2309,7 +2376,8 @@ function loadLib() {
 }
 function loadTpl() {
   if (tplPromise) return tplPromise;
-  tplPromise = Promise.all(['templates-extra', 'templates-sports-a', 'templates-sports-b'].map((n) => import('./library/' + n + '.js').catch(() => ({})))).then((mods) => {
+  tplPromise = Promise.all(['templates-extra', 'templates-sports-a', 'templates-sports-b'].map((n) => import('./library/' + n + '.js').catch(() => ({})))).then(async (mods) => {
+    try { const mr = await import('./library/med-rd.js'); if (mr && mr.TEMPLATES_MED_RD) mods.push({ TEMPLATES_MED_RD: mr.TEMPLATES_MED_RD }); } catch (e) { /* اختياري */ }
     mods.forEach((m) => { Object.keys(m).forEach((k) => { if (Array.isArray(m[k])) m[k].forEach((t) => { if (t && t.id && !tplAll.some((x) => x.id === t.id)) tplAll.push(t); }); }); });
   });
   return tplPromise;
@@ -2356,7 +2424,15 @@ function paintEx(el) {
   });
   const n = sub.n || 30;
   $('#ap-lcount', el).textContent = list.length + L(' تمرين', ' exercises');
-  $('#ap-llist', el).innerHTML = list.length ? list.slice(0, n).map((e) => '<button type="button" class="ap-ex ap-exrow" data-ex="' + esc(e.id) + '">' + (exPic(e) ? '<img class="ap-th" loading="lazy" alt="" src="' + esc(exPic(e)) + '">' : '<span class="ap-th"></span>') + '<span class="ap-exn"><b>' + esc(nameOf(e.name || {})) + '</b><small>' + esc((e.primaryMuscles || []).slice(0, 2).map((m) => tl(MUS, m)).join(' · ') + (e.equipment ? ' · ' + tl(EQL, e.equipment) : '')) + '</small></span><em>›</em></button>').join('') : '<div class="ap-empty small">' + esc(L('لا يوجد تمرين مطابق.', 'No matching exercise.')) + '</div>';
+  /* السطر الفرعي: بنجمعه من الأجزاء اللي فيها قيمة بس — ٩٧ تمرين في الكتالوج
+     من غير عضلة أساسية، وكان بيطلع سطر بادئ بفاصل فاضي. */
+  const rowSub = (e) => {
+    const parts = [];
+    (e.primaryMuscles || []).slice(0, 2).forEach((m) => { const v = tl(MUS, m); if (v) parts.push(v); });
+    if (e.equipment) { const v = tl(EQL, e.equipment); if (v) parts.push(v); }
+    return parts.join(' · ');
+  };
+  $('#ap-llist', el).innerHTML = list.length ? list.slice(0, n).map((e) => '<button type="button" class="ap-ex ap-exrow" data-ex="' + esc(e.id) + '">' + (exPic(e) ? '<img class="ap-th" loading="lazy" alt="" src="' + esc(exPic(e)) + '">' : '<span class="ap-th"></span>') + '<span class="ap-exn"><b>' + esc(nameOf(e.name || {})) + '</b>' + (rowSub(e) ? '<small>' + esc(rowSub(e)) + '</small>' : '') + '</span><em>›</em></button>').join('') : '<div class="ap-empty small">' + esc(L('لا يوجد تمرين مطابق.', 'No matching exercise.')) + '</div>';
   $('#ap-lmore', el).innerHTML = moreBtn(list.length, Math.min(n, list.length));
   $$('[data-ex]', el).forEach((b) => b.addEventListener('click', () => openExercise(b.dataset.ex)));
   const mb = $('#ap-more', el); if (mb) mb.addEventListener('click', () => { sub.n = n + 30; paintEx(el); });

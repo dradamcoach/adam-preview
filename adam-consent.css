@@ -1,0 +1,8 @@
+/* adam-consent.css — مربع الموافقة وروابط الخصوصية والشروط */
+.adam-consent-row{display:flex;align-items:flex-start;gap:10px;margin:4px 0 14px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;font-size:14px;line-height:1.6;text-align:start;cursor:pointer}
+.adam-consent-row input[type=checkbox]{flex:0 0 auto;width:20px;height:20px;margin:2px 0 0;accent-color:#3ce884}
+.adam-consent-row span{flex:1 1 auto;min-width:0}
+.adam-consent-row a,.adam-legal-note a,.adam-legal-footer a{color:#3ce884;text-decoration:underline;text-underline-offset:2px}
+.adam-consent-row.adam-consent-need{border-color:#ff6b6b;box-shadow:0 0 0 2px rgba(255,107,107,.25)}
+.adam-legal-note{margin:12px 0 0;font-size:12.5px;opacity:.8;text-align:center;line-height:1.6}
+.adam-legal-footer{display:block;margin:18px 0 6px;font-size:13px;text-align:center;opacity:.85}

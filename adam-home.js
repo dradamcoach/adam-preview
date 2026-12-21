@@ -62,7 +62,7 @@
     ['mytrain', 'برنامج التمرين', 'My program'], ['food', 'أكلي', 'My food'], ['rehab', 'تأهيلي', 'My rehab'], ['chal', 'تحديات', 'Challenges'], ['recipes', 'وصفات', 'Recipes'], ['stretch', 'إطالة', 'Stretch'], ['circ', 'محطات وجروب', 'Circuits and group'], ['biomech', 'ميكانيكا الحركة', 'Movement mechanics'], ['fast', 'صيام', 'Fasting'], ['nutri', 'برامج تغذية', 'Nutrition'], ['rest', 'مطاعم مصر', 'Egypt restaurants'], ['music', 'أغاني', 'Music'], ['me', 'ملفي', 'My profile'], ['watch', 'الساعة', 'Watch'], ['daysum', 'ملخص يومي', 'Daily summary']
   ];
   function openPlus(tab) {
-    import('./adam-plus.js?v=18').then(function (m) { m.open(tab); }).catch(function (e) { if (window.console) console.error(e); });
+    import('./adam-plus.js?v=21').then(function (m) { m.open(tab); }).catch(function (e) { if (window.console) console.error(e); });
   }
 
   function lang() { return (document.documentElement.lang === 'en') ? 'en' : 'ar'; }
@@ -276,8 +276,8 @@
 
     trainersBlock(r, l, tx);
 
-    var fb = el('a', 'av2-fb', tx.fb); fb.href = 'https://docs.google.com/forms/d/e/1FAIpQLSd3stkXiUZxdfU2vY5c3N9uGk5nHiArkjec5mNKBgAu4oYL7w/viewform'; fb.target = '_blank'; fb.rel = 'noopener';
-    r.appendChild(fb);
+    /* زرار ملاحظات واحد في الرئيسية: لو رابط «أرسل رأيك» الأصلي موجود تحت، مانكرّرهوش هنا */
+    if (!document.getElementById('feedback-link')) { var fb = el('a', 'av2-fb', tx.fb); fb.href = 'https://docs.google.com/forms/d/e/1FAIpQLSd3stkXiUZxdfU2vY5c3N9uGk5nHiArkjec5mNKBgAu4oYL7w/viewform'; fb.target = '_blank'; fb.rel = 'noopener'; r.appendChild(fb); }
   }
 
   /* أيقونة كارت البيوميكانيك: شخص في وضع سكوات مع خط البار */
@@ -291,7 +291,7 @@
     var now = Date.now();
     if (now - state.sumAt < 30000) return;
     state.sumAt = now;
-    import('./adam-plus.js?v=18').then(function (m) { return m.summary ? m.summary() : null; }).then(function (sm) {
+    import('./adam-plus.js?v=21').then(function (m) { return m.summary ? m.summary() : null; }).then(function (sm) {
       if (!sm) return;
       var changed = sm.ready !== state.sum.ready || sm.foodCount !== state.sum.foodCount;
       state.sum = sm; if (changed) render();
@@ -337,7 +337,7 @@
         if (qcClosedToday()) return;
         var ik = document.getElementById('client-intake-screen');
         if (ik && ik.offsetParent !== null) { qcDone = false; return; }
-        import('./adam-plus.js?v=18').then(function (m) { return m.quickCheck ? m.quickCheck() : null; }).then(function () {
+        import('./adam-plus.js?v=21').then(function (m) { return m.quickCheck ? m.quickCheck() : null; }).then(function () {
           var box = document.getElementById('ap-qc');
           if (box && !box.__qcMark) {
             box.__qcMark = true;
@@ -384,7 +384,7 @@
     window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'adam-open-bio') return;
     var c = document.getElementById('bio-close'); if (c) c.click();
-    import('./adam-plus.js?v=18').then(function (m) { return m.openBioTarget(e.data.kind, e.data.id); }).catch(function () {});
+    import('./adam-plus.js?v=21').then(function (m) { return m.openBioTarget(e.data.kind, e.data.id); }).catch(function () {});
   });
 document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target.closest('[data-adam-open]') : null;
@@ -392,7 +392,14 @@ document.addEventListener('click', function (e) {
     e.preventDefault();
     openPlus(t.getAttribute('data-adam-open'));
   });
-  window.adamBio = function (id) { import('./adam-plus.js?v=18').then(function (m) { m.openBio(id); }).catch(function (e) { if (window.console) console.error(e); }); };
+  window.adamBio = function (id) { import('./adam-plus.js?v=21').then(function (m) { m.openBio(id); }).catch(function (e) { if (window.console) console.error(e); }); };
   window.__adamHome = { render: render, setList: function (l) { state.list = l; state.loaded = true; render(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+/* تحليل التمرين من فيديو: تحميل الموديول بعد ما الصفحة تخلص (مش على أول رسم) */
+(function () {
+  function amBoot() { import("./adam-analysis.js?v=23").catch(function () {}); }
+  if (document.readyState === "complete") setTimeout(amBoot, 0);
+  else window.addEventListener("load", function () { setTimeout(amBoot, 0); });
 })();

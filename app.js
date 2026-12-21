@@ -1,19 +1,20 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, getFirestore, doc, getDoc, setDoc as fbSetDoc, addDoc as fbAddDoc, updateDoc as fbUpdateDoc, deleteDoc as fbDeleteDoc, deleteField, arrayUnion, arrayRemove, collection, getDocs, onSnapshot, query, where, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, getFirestore, limitToLast, getCountFromServer, doc, getDoc, getDocFromServer, setDoc as fbSetDoc, addDoc as fbAddDoc, updateDoc as fbUpdateDoc, deleteDoc as fbDeleteDoc, deleteField, arrayUnion, arrayRemove, collection, getDocs, onSnapshot, query, where, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, COACH_EMAIL } from './firebase-config.js';
 import { REHAB_TEMPLATES as BASE_REHAB_TEMPLATES } from './rehab-templates.js';
 import { FOOD_LIBRARY as BASE_FOOD_LIBRARY, FOOD_CATEGORIES, FOOD_UNITS, FOOD_SERVINGS as BASE_FOOD_SERVINGS, CAT_PORTIONS } from './food-library.js';
 import { NUTRITION_PROGRAMS as BASE_NUTRITION_PROGRAMS } from './nutrition-programs.js';
 import { MODALITIES as BASE_MODALITIES, MODALITY_PROTOCOLS as BASE_MODALITY_PROTOCOLS } from './modalities-library.js';
 import { HEALTH_CONDITIONS, CONDITION_ORDER, PREGNANCY, POSTPARTUM, CYCLE_PHASES, CYCLE_ORDER, CYCLE_RED_FLAGS } from './health-conditions.js?v=3';
-import { intakeBits } from './client-intake.js?v=2';
-import { companyCategoryName, safeHttps } from './company-store.js?v=4';
+import { intakeBits } from './client-intake.js?v=4';
+import { companyCategoryName, safeHttps } from './company-store.js?v=8';
 import { SUPPLEMENT_LIBRARY as BASE_SUPPLEMENT_LIBRARY, SUPPLEMENT_CATEGORIES, EVIDENCE_GRADES } from './supplement-library.js';
 import { SPORTS, SPORT_GROUPS, SPORT_METRICS, METRIC_FIELDS, SPORT_TEMPLATES as BASE_SPORT_TEMPLATES } from './sports.js';
 import { SPECIALTIES, specialtyName, specialtyIconSvg, MED_CATEGORIES, MED_REVIEW, DEFAULT_RED_FLAGS, SESSION_TYPES, BOOKING_STATUS, specialtyClears } from './providers.js';
 import { MED_LIBRARY_SEED as BASE_MED_LIBRARY_SEED } from './med-library-seed.js';
 import { EXERCISE_LIBRARY as BASE_EXERCISES } from './exercise-library.js';
+import { JOINTS as INJURY_JOINTS } from './injury-map/injury-map-data.js';
 import { DRILLS_LIBRARY, DRILL_CATEGORIES, DRILL_EQUIPMENT } from './drills-library.js';
 /*
  * الإضافات الجديدة — كل مكتبة ليها ملف "extra" جنب الأصلي، والأصلي
@@ -23,7 +24,7 @@ import { DRILLS_LIBRARY, DRILL_CATEGORIES, DRILL_EQUIPMENT } from './drills-libr
 import { SPORT_TEMPLATES_EXTRA } from './library/templates-extra.js';
 import { REHAB_TEMPLATES_EXTRA } from './library/rehab-extra.js';
 import { FOOD_LIBRARY_EXTRA, FOOD_SERVINGS_EXTRA } from './library/food-extra.js';
-import { foodArt, foodDetails } from './food-art.js?v=3';
+import { foodArt, foodDetails, foodPhoto } from './food-art.js?v=3';
 import { NUTRITION_PROGRAMS_EXTRA } from './library/programs-extra.js';
 import { SUPPLEMENT_LIBRARY_EXTRA } from './library/supplements-extra.js';
 import { MED_LIBRARY_SEED_EXTRA } from './library/med-extra.js';
@@ -40,13 +41,14 @@ import { MED_LIBRARY_RD, TEMPLATES_MED_RD } from './library/med-rd.js';
 /* رسومات التمارين اللي كانت ناقصة (tools/mannequin.js) */
 import { MEDIA_EXTRA } from './library/media-extra.js';
 import { EXERCISE_WEBP } from './library/exercise-webp.js';
+import { EXTRA_EXERCISES } from './library/exercise-extras.js';
 import { fushaAlt } from './library/ar-fusha.js';
 import { STICKERS, stickerSvg, EMOJI_GROUPS } from './library/chat-stickers.js';
 import { SWIM_PRESETS, RUN_PRESETS, TIMED_PRESETS } from './library/plan-presets.js';
 import { PLAN_COMPONENTS, PLAN_PERIOD_TYPES, PLAN_WEEK_TYPES, PLAN_LOAD_LEVELS, PLAN_ITEM_KINDS, PLAN_BASES, PLAN_REST_TYPES, PLAN_WOD_FORMATS, PLAN_STROKES, TRACK_DISTANCES, SWIM_DISTANCES } from './library/plan-defs.js';
 import { TEST_CATEGORIES, TEST_RATINGS, TEST_UNITS, EQUIP_CATEGORIES, TACTIC_KINDS, RULE_SECTIONS } from './library/hub-defs.js';
 /* سجل جلسات التمرين ومؤقت الجلسة (من v6) */
-import { makeSession, appendSession, patchSession, formatClock, muscleKey as sessMuscleKey } from './adam-progress.js';
+import { makeSession, appendSession, patchSession, formatClock, muscleKey as sessMuscleKey, weekVolume as sessWeekVolume, exerciseVolume as sessExVolume, topWeight as sessTopWeight, appMuscleKey as sessAppMuscleKey } from './adam-progress.js';
 
 /* ============================================================
    حارس الكتابة في قاعدة البيانات
@@ -87,7 +89,30 @@ function previewWriteBlocked(ref) {
   return true;
 }
 
+/*
+ * ذاكرة قصيرة لقراءات المجموعات شبه الثابتة (المتخصصون، بطاقاتهم العامة، الباقات):
+ * كل فتح لشاشة كان يعيد قراءة المجموعة كاملة من Firestore، وهذا ما يستهلك الحد
+ * اليومي المجاني. الآن تُقرأ مرة كل 5 دقائق لكل جلسة، وتُمسح فور أي كتابة في
+ * المجموعة نفسها من هذا الملف، فتظهر التعديلات مباشرة لمن كتبها.
+ */
+const READ_CACHE_MS = 5 * 60 * 1000;
+const READ_CACHE_COLLECTIONS = ['providers', 'providerPublic', 'plans'];
+const readCache = new Map();
+function getDocsCached(name) {
+  const hit = readCache.get(name);
+  if (hit && Date.now() - hit.at < READ_CACHE_MS) return hit.promise;
+  const promise = getDocs(collection(db, name));
+  readCache.set(name, { at: Date.now(), promise: promise });
+  promise.catch(function () { if (readCache.get(name) && readCache.get(name).promise === promise) readCache.delete(name); });
+  return promise;
+}
+function dropReadCache(ref) {
+  const top = String((ref && ref.path) || '').split('/')[0];
+  if (READ_CACHE_COLLECTIONS.indexOf(top) !== -1) readCache.delete(top);
+}
+
 function setDoc(ref, data, options) {
+  dropReadCache(ref);
   if (previewWriteBlocked(ref)) return Promise.resolve();
   return options === undefined
     ? fbSetDoc(ref, dropUndefined(data))
@@ -95,16 +120,19 @@ function setDoc(ref, data, options) {
 }
 
 function addDoc(ref, data) {
+  dropReadCache(ref);
   if (previewWriteBlocked(ref)) return Promise.resolve({ id: '', path: '' });
   return fbAddDoc(ref, dropUndefined(data));
 }
 
 function updateDoc(ref, data) {
+  dropReadCache(ref);
   if (previewWriteBlocked(ref)) return Promise.resolve();
   return fbUpdateDoc(ref, dropUndefined(data));
 }
 
 function deleteDoc(ref) {
+  dropReadCache(ref);
   if (previewWriteBlocked(ref)) return Promise.resolve();
   return fbDeleteDoc(ref);
 }
@@ -144,7 +172,6 @@ const EXERCISE_IMAGE_MAX_SIDE = 360;
 
 const TEXT = {
   ar: {
-    tagline: 'منصة التدريب والتأهيل والتغذية',
     load_error_title: 'تعذّر تحميل بياناتك الآن',
     load_error_text: 'فشلت قراءة بياناتك مؤقتًا، وحسابك سليم ولا يحتاج إلى أي إصلاح. حاول مرة أخرى بعد قليل، وإذا استمرت المشكلة فتواصل مع الدعم.',
     load_error_pending: 'جارٍ المحاولة...',
@@ -169,7 +196,25 @@ const TEXT = {
     logout: 'تسجيل الخروج',
     delete_account_btn: 'حذف حسابي',
     delete: 'حذف',
-    route_loading: 'بنحمّل بياناتك…',
+    route_loading: 'جارٍ تحميل بياناتك…',
+    account_settings: "إعدادات الحساب",
+    pause_options_hint: "اختار بين إيقاف الحساب مؤقتًا أو حذفه نهائيًا.",
+    pause_button: "إيقاف مؤقت",
+    pause_button_hint: "بياناتك بتفضل محفوظة وتقدر ترجع في أي وقت.",
+    pause_delete_button: "حذف نهائي",
+    pause_delete_hint: "بيحذف حسابك وبياناتك. القرار ده ملوش رجوع.",
+    pause_title: "توقف حسابك مؤقتًا؟",
+    pause_kept: "برامجك ومحادثاتك وتمارينك وسجلاتك بتفضل محفوظة. حجوزاتك الحالية مش بتتلغي.",
+    pause_notifications: "إشعارات ADAM اللي بتوصلك في الجرس بتتحفظ، وهتلاقيها لما ترجع.",
+    pause_trial: "لو عندك تجربة مجانية، مدتها بتكمّل أثناء الإيقاف.",
+    pause_return: "علشان ترجع، سجّل دخول بنفس الحساب واضغط «رجّع حسابي».",
+    pause_confirm: "أكّد الإيقاف",
+    pause_done_title: "حسابك موقوف مؤقتًا",
+    pause_done_text: "بياناتك محفوظة. اضغط «رجّع حسابي» لما تكون جاهز تكمل.",
+    pause_resume: "رجّع حسابي",
+    pause_status_pending: "جارٍ حفظ التغيير…",
+    pause_status_failed: "ماقدرناش نحفظ التغيير. راجع الاتصال وحاول تاني.",
+    adh_state_paused: "موقوف مؤقتًا",
     delacc_title: 'حذف حسابك نهائيًا',
     delacc_warn: "سيُحذف حسابك وجميع بياناتك (الخطط والمتابعة والمحادثات والتمارين وسجل الطعام والحجوزات والبلاغات). لا يمكن التراجع.",
     delacc_type: "اكتب بريدك الإلكتروني للتأكيد:",
@@ -403,7 +448,7 @@ const TEXT = {
     f4_b6: 'أرسل لمدربك رسالة في المحادثة وأخبره كيف كانت الأيام الأولى، وما الذي صعب عليك.',
     f4_s7: 'راجع أسبوعك',
     f4_b7: 'افتح صفحة تقدّمك واطّلع على ما أنجزته في الأسبوع الأول.',
-    f4_go: 'يلا بينا',
+    f4_go: 'هيا بنا',
     f4_tomorrow: 'أحسنت — خطوة الغد: {next}',
     f4_all_done: 'أنهيت الأسبوع الأول — لقد بدأت فعلًا.',
     other_coaches_templates_group: 'قوالب متخصصين آخرين',
@@ -461,6 +506,7 @@ const TEXT = {
     ex_notes: 'ملاحظات (اختياري)',
     save_to_mylib: '+ حفظ في مكتبتي',
     mylib_empty: 'مكتبتك فارغة — أضف أول تمرين بالأسفل',
+    mm_btn: 'خريطة العضلات', mm_male: 'رجل', mm_female: 'امرأة', mm_front: 'من الأمام', mm_back: 'من الخلف',
     need_ex_name: 'اكتب اسم التمرين',
     mylib_saved: 'تم الحفظ في مكتبتك',
     confirm_delete: 'هل تحذف هذا التمرين من مكتبتك؟',
@@ -704,7 +750,7 @@ const TEXT = {
     ib_add_title: 'تسجيل قياس جديد',
     ib_bodyfat: 'نسبة الدهون %',
     ib_muscle: 'الكتلة العضلية (كجم)',
-    ib_visceral: 'الدهون الحشوية (مستوى)',
+    ib_visceral: 'الدهون الحشوية',
     ib_water: 'نسبة الماء بالجسم %',
     ib_notes: 'ملاحظات (اختياري)',
     ib_save_btn: '+ حفظ القياس',
@@ -1085,6 +1131,7 @@ const TEXT = {
     nav_profile: 'بروفايلي',
     nav_chat: 'المحادثة',
     nav_progress: 'متابعتي',
+    nav_progress_tab: 'تقدّمي',
     nav_team: 'فريقي',
     nav_injury: 'بلّغ إصابة',
     nav_medlib: 'المكتبة الطبية',
@@ -1183,7 +1230,7 @@ const TEXT = {
     my_food: 'أصنافي',
     all_foods: 'كل الأصناف',
     all_supps: 'كل المكملات',
-    hero2_badge: 'مجاني بالكامل — سجّل ببريدك الإلكتروني وابدأ',
+    hero2_badge: 'تجربة مجانية 30 يومًا — سجّل ببريدك الإلكتروني وابدأ',
     team_strip_title: 'فريق كامل يساندك',
     orbit_rating_line: '{avg} من {n} تقييم',
     faq_badge: 'سؤال شائع',
@@ -1270,9 +1317,9 @@ const TEXT = {
     report_new_consults: 'طلبات استشارة',
     report_new_orders: 'طلبات متجر',
     report_total_clients: 'إجمالي العملاء',
-    report_alert_injuries: '{n} بلاغ إصابة لم يُرد عليه بعد',
+    report_alert_injuries: '{n} بلاغ إصابة لسه من غير رد، من أول اليوم الأول',
     report_alert_leads: '{n} رسالة تواصل جديدة بانتظار الرد',
-    report_alert_consults: '{n} طلب استشارة بانتظار الرد',
+    report_alert_consults: '{n} طلب استشارة لسه بانتظار الرد، من أول اليوم الأول',
     report_alert_payments: '{n} دفعة بانتظار مراجعتك',
     report_alert_orders: '{n} طلب متجر جديد',
     report_all_clear: 'لا يوجد شيء بانتظارك — كل شيء على ما يرام',
@@ -1604,6 +1651,9 @@ const TEXT = {
     ob_pain_note_ph: 'أخبرنا باختصار...',
     report_injury_btn: 'لديك ألم أو إصابة؟ بلّغ عنها',
     injury_title: 'بلّغ عن إصابة أو ألم',
+    injury_map_loading: 'بنجهّز خريطة الجسم…',
+    injury_state_requested: 'قيد المراجعة',
+    injury_state_updated: 'تم التحديث',
     injury_hint: 'اضغط على مكان الألم في الرسم (يمكنك اختيار أكثر من مكان)',
     body_front: 'من الأمام',
     body_back: 'من الخلف',
@@ -1945,7 +1995,7 @@ const TEXT = {
     chal_my_team: "فريقك: {t}",
     chal_pick_team: "اختر فريقك",
     chal_join: "اشترك",
- chal_joined: "اشتركت في «{t}» — يلا بينا",
+ chal_joined: "اشتركت في «{t}»، هيا بنا",
     chal_board: "الترتيب",
     chal_board_failed: "تعذّر جلب الترتيب الآن — حاول مرة أخرى",
     chal_board_empty: "لم يشترك أحد بعد — كن الأول!",
@@ -2457,6 +2507,7 @@ const TEXT = {
     other_classes_title: 'حصص أخرى متاحة',
     no_members: 'لا يوجد أعضاء بعد',
     members_count: '{n} عضو',
+    members_count_one: 'عضو واحد',
     today_board: 'لوحة اليوم',
     week_board: 'ترتيب الأسبوع',
     live_on: 'التحديث اللحظي يعمل',
@@ -2664,7 +2715,10 @@ const TEXT = {
     fuel_summary: 'أكلت {a} · الخطة {b} · الهدف {c}',
     week_streak_note: 'أنهيت {a} من {b} أيام هذا الأسبوع',
     week_streak_empty: 'لا توجد أيام تمرين هذا الأسبوع بعد',
-    start_session_btn: '▶ ابدأ التمرين',
+    start_session_btn: 'ابدأ التمرين',
+    ib_date_label: 'تاريخ القياس',
+    set_number: 'المجموعة {n}',
+    water_cup_number: 'الكوب {n}',
     focus_close: 'أغلق',
     focus_prev: '‹ السابق',
     focus_next: 'التالي ›',
@@ -2821,13 +2875,13 @@ const TEXT = {
     faq_q2: 'هل يمكنني استخدامه إن كانت لدي إصابة حالية؟',
     faq_a2: 'نعم، من أهداف المنصة دعم حالات التأهيل من الإصابات. يمكنك تسجيل إصابتك ومتابعتها مع متخصص تأهيل مناسب لحالتك.',
     faq_q3: 'كيف أدفع؟',
-    faq_a3: 'بعد التجربة المجانية، بتختار خطة وتدفع بفودافون كاش أو إنستاباي أو تحويل بنكي، وفريقك بيأكد الاشتراك بعد استلام الدفع.',
+    faq_a3: 'بعد التجربة المجانية تختار خطة وتدفع بفودافون كاش أو إنستاباي أو تحويل بنكي، ويؤكد فريقك الاشتراك بعد استلام الدفع.',
     faq_q4: 'هل يمكنني إلغاء الاشتراك في أي وقت؟',
     faq_a4: 'أيوه، مفيش التزام طويل — تقدر توقف أو تتواصل مع فريقك في أي وقت. ولما الاشتراكات تبدأ، هنعلن شروط الإلغاء والاسترداد مع الأسعار قبل أي دفع.',
     faq_q5: 'هل بياناتي وتقييماتي الطبية آمنة؟',
     faq_a5: 'بياناتك وأي تقييم أو تقرير طبي بتضيفه بيبقى متاح ليك وللمتخصصين المتابعين حالتك، ولإدارة ADAM للدعم والتشغيل بس.',
     welcome_cta_title: 'هل أنت جاهز للبدء؟',
-    welcome_cta_note: 'مجاني بالكامل — سجّل ببريدك الإلكتروني وابدأ',
+    welcome_cta_note: 'تجربة مجانية 30 يومًا — سجّل ببريدك الإلكتروني وابدأ',
     welcome_start_btn: 'ابدأ مجانًا',
     welcome_guest_btn: 'جرّب دون حساب',
     welcome_guest_note: 'تصفّح وجرّب وبياناتك على جهازك — والبريد الإلكتروني لاحقًا إن أردت',
@@ -3039,6 +3093,14 @@ const TEXT = {
     payment_method_vodafone: 'فودافون كاش',
     payment_method_instapay: 'إنستاباي',
     payment_method_bank: 'تحويل بنكي',
+    payment_bad_vodafone: 'رقم فودافون كاش لازم يكون ١١ رقم ويبدأ بـ 01.',
+    payment_bad_instapay: 'اكتب عنوان إنستاباي قبل الحفظ.',
+    payment_confirm_preview: 'ده اللي العميل هيشوفه: {lines} — تحفظ؟',
+    payment_confirm_yes: 'تأكيد الحفظ',
+    payment_confirm_no: 'إلغاء',
+    payment_bank_locked: 'تعذّرت قراءة بيانات البنك دلوقتي — الخانة مقفولة عشان ما نمسحش المحفوظ.',
+    payment_bank_failed: 'اتحفظت فودافون وإنستاباي، وبيانات البنك مش اتحفظت.',
+    payment_saved_payment_only: 'اتحفظت فودافون وإنستاباي. بيانات البنك مالمسنهاش.',
     payment_reference_ph: 'رقم العملية / المرجع',
     payment_note_ph: 'أي ملاحظة (اختياري)',
     submit_payment_btn: 'أرسل تأكيد الدفع',
@@ -3250,7 +3312,6 @@ const TEXT = {
   },
 
   en: {
-    tagline: 'Training, Rehab & Nutrition Platform',
     load_error_title: 'We could not load your account',
     load_error_text: 'We could not read your account details right now. Your account is fine. Please try again in a moment, and if it keeps happening, contact support.',
     load_error_pending: 'Trying...',
@@ -3276,6 +3337,24 @@ const TEXT = {
     delete_account_btn: 'Delete my account',
     delete: 'Delete',
     route_loading: 'Loading your data…',
+    account_settings: "Account settings",
+    pause_options_hint: "Choose whether to pause or permanently delete your account.",
+    pause_button: "Pause temporarily",
+    pause_button_hint: "Your data stays saved. You can come back whenever you want.",
+    pause_delete_button: "Delete permanently",
+    pause_delete_hint: "Deletes your account and data. This cannot be undone.",
+    pause_title: "Pause your account?",
+    pause_kept: "Your plans, chats, workouts and records stay saved. Existing bookings won’t be cancelled.",
+    pause_notifications: "New ADAM notifications are saved in the app. You can find them in the bell when you return.",
+    pause_trial: "If you’re on a free trial, its time keeps running while your account is paused.",
+    pause_return: "To come back, sign in with the same account and tap “Reactivate my account”.",
+    pause_confirm: "Confirm pause",
+    pause_done_title: "Your account is paused",
+    pause_done_text: "Your data is saved. Tap “Reactivate my account” when you’re ready to continue.",
+    pause_resume: "Reactivate my account",
+    pause_status_pending: "Saving the change…",
+    pause_status_failed: "We couldn’t save the change. Check your connection and try again.",
+    adh_state_paused: "Paused",
     delacc_title: 'Delete your account permanently',
     delacc_warn: 'Your account and all your data (plans, check-ins, chat, workouts, food log, bookings, reports) will be erased. This cannot be undone.',
     delacc_type: 'Type your email to confirm:',
@@ -3566,6 +3645,7 @@ const TEXT = {
     ex_notes: 'Notes (optional)',
     save_to_mylib: '+ Save to my library',
     mylib_empty: 'Your library is empty — add your first exercise below',
+    mm_btn: 'Muscle map', mm_male: 'Male', mm_female: 'Female', mm_front: 'Front', mm_back: 'Back',
     need_ex_name: 'Enter the exercise name',
     mylib_saved: 'Saved to your library',
     confirm_delete: 'Delete this exercise from your library?',
@@ -4190,6 +4270,7 @@ const TEXT = {
     nav_profile: 'My profile',
     nav_chat: 'Chat',
     nav_progress: 'My progress',
+    nav_progress_tab: 'Progress',
     nav_team: 'My team',
     nav_injury: 'Report injury',
     nav_medlib: 'Medical library',
@@ -4288,7 +4369,7 @@ const TEXT = {
     my_food: 'mine',
     all_foods: 'All foods',
     all_supps: 'All supplements',
-    hero2_badge: 'Completely free — sign up with your email and start',
+    hero2_badge: '30-day free trial — sign up with your email and start',
     team_strip_title: 'A full team behind you',
     orbit_rating_line: '{avg} from {n} reviews',
     faq_badge: 'Common question',
@@ -4375,9 +4456,9 @@ const TEXT = {
     report_new_consults: 'Consult requests',
     report_new_orders: 'Store orders',
     report_total_clients: 'Total clients',
-    report_alert_injuries: '{n} injury report(s) with no reply yet',
+    report_alert_injuries: '{n} injury report(s) still waiting for a reply, all time',
     report_alert_leads: '{n} new contact message(s) waiting',
-    report_alert_consults: '{n} consult request(s) waiting',
+    report_alert_consults: '{n} consult request(s) still waiting, all time',
     report_alert_payments: '{n} payment(s) waiting for review',
     report_alert_orders: '{n} new store order(s)',
     report_all_clear: 'Nothing waiting on you — all clear',
@@ -4709,6 +4790,9 @@ const TEXT = {
     ob_pain_note_ph: 'Tell us briefly...',
     report_injury_btn: 'In pain or injured? Report it',
     injury_title: 'Report an injury or pain',
+    injury_map_loading: 'Loading the body map…',
+    injury_state_requested: 'Under review',
+    injury_state_updated: 'Updated',
     injury_hint: 'Tap where it hurts on the diagram (you can pick more than one spot)',
     body_front: 'Front',
     body_back: 'Back',
@@ -5562,6 +5646,7 @@ const TEXT = {
     other_classes_title: 'Other available classes',
     no_members: 'No members yet',
     members_count: '{n} members',
+    members_count_one: '1 member',
     today_board: "Today's board",
     week_board: 'This week',
     live_on: 'Live updates on',
@@ -5769,7 +5854,10 @@ const TEXT = {
     fuel_summary: 'Eaten {a} · Plan {b} · Goal {c}',
     week_streak_note: '{a} of {b} days done this week',
     week_streak_empty: 'No training days this week yet',
-    start_session_btn: '▶ Start workout',
+    start_session_btn: 'Start workout',
+    ib_date_label: 'Measurement date',
+    set_number: 'Set {n}',
+    water_cup_number: 'Cup {n}',
     focus_close: 'Close',
     focus_prev: '‹ Previous',
     focus_next: 'Next ›',
@@ -5932,7 +6020,7 @@ const TEXT = {
     faq_q5: 'Is my data and medical information safe?',
     faq_a5: 'Your data and any medical assessment or report you add is available to you and the specialists following your case, and to ADAM administrators for support and operations only.',
     welcome_cta_title: 'Ready to start?',
-    welcome_cta_note: 'Completely free — sign up with your email and start',
+    welcome_cta_note: '30-day free trial — sign up with your email and start',
     welcome_start_btn: 'Start for free',
     welcome_guest_btn: 'Try without an account',
     welcome_guest_note: 'Browse and try it, your data stays on your device — add an email later if you like',
@@ -6144,6 +6232,14 @@ const TEXT = {
     payment_method_vodafone: 'Vodafone Cash',
     payment_method_instapay: 'InstaPay',
     payment_method_bank: 'Bank transfer',
+    payment_bad_vodafone: 'Vodafone Cash must be 11 digits starting with 01.',
+    payment_bad_instapay: 'Add the InstaPay handle before saving.',
+    payment_confirm_preview: 'This is what clients will see: {lines} — save it?',
+    payment_confirm_yes: 'Confirm save',
+    payment_confirm_no: 'Cancel',
+    payment_bank_locked: 'Could not read the bank details just now — the field is locked so nothing gets wiped.',
+    payment_bank_failed: 'Vodafone and InstaPay saved; the bank details were not saved.',
+    payment_saved_payment_only: 'Vodafone and InstaPay saved. Bank details untouched.',
     payment_reference_ph: 'Transaction / reference number',
     payment_note_ph: 'Any note (optional)',
     submit_payment_btn: 'Send payment confirmation',
@@ -6355,6 +6451,11 @@ const TEXT = {
   }
 };
 
+if (document.documentElement.classList.contains('ios-app')) {
+  TEXT.ar.hero2_sub = 'تمرين · تأهيل · تغذية';
+  TEXT.en.hero2_sub = 'Training · Rehab · Nutrition';
+}
+
 const MUSCLES = {
   'abdominals':  { ar: 'البطن',          en: 'Abdominals' },
   'abductors':   { ar: 'المبعدة',        en: 'Abductors' },
@@ -6396,7 +6497,12 @@ Object.keys(DRILL_EQUIPMENT).forEach(function (key) {
 
 
 /* الموقع يفتح بالإنجليزي، ومن يختار العربي تُحفظ لغته */
-let lang = localStorage.getItem('adam-lang') === 'ar' ? 'ar' : 'en';
+/* ?lang=ar|en في الرابط (مثل رابط تأكيد البريد الذي قد يُفتح في متصفح آخر) يغلب ويُحفظ */
+let lang = (function () {
+  const q = (location.search.match(/[?&]lang=(ar|en)\b/) || [])[1];
+  if (q) { try { localStorage.setItem('adam-lang', q); } catch (e) { /* وضع التصفح الخاص */ } return q; }
+  try { return localStorage.getItem('adam-lang') === 'ar' ? 'ar' : 'en'; } catch (e) { return 'en'; }
+})();
 
 function t(key) {
   return (TEXT[lang] && TEXT[lang][key]) || key;
@@ -6492,7 +6598,7 @@ function applyLanguage() {
 
 langButton.addEventListener('click', function () {
   lang = (lang === 'ar') ? 'en' : 'ar';
-  localStorage.setItem('adam-lang', lang);
+  try { localStorage.setItem('adam-lang', lang); } catch (e) { /* وضع التصفح الخاص */ }
   fillSportSelect(document.getElementById('new-sport'), true);
 applyLanguage();
   storyCardPaint();
@@ -6574,6 +6680,36 @@ const BODY_PARTS = {
   'foot':      { ar: 'القدم',        en: 'Foot' },
   'other':     { ar: 'أخرى',         en: 'Other' }
 };
+
+/* أسماء مناطق الخريطة للجميع — المدرب مابيحمّلش موديول الخريطة، فكان بيشوف
+   الـids بالإنجليزي (chest-upper، deltoid-front). بنحمّل نفس ملف المناطق
+   اللي الموديول بيقراه، مرة واحدة. */
+var injuryRegionLabelsPromise = null;
+function ensureRegionLabels() {
+  if (typeof window !== 'undefined' && window.INJURY_REGION_LABELS && Object.keys(window.INJURY_REGION_LABELS).length) return Promise.resolve(window.INJURY_REGION_LABELS);
+  if (injuryRegionLabelsPromise) return injuryRegionLabelsPromise;
+  injuryRegionLabelsPromise = fetch('muscle-map/regions.json').then(function (r) { return r.json(); }).then(function (data) {
+    var out = {};
+    ['muscles', 'deep'].forEach(function (k) {
+      (data[k] || []).forEach(function (row) {
+        if (row && (row.id || row.svg_id) && (row.label_ar || row.label_en)) {
+          out[row.svg_id || row.id] = { ar: row.label_ar || row.label_en, en: row.label_en || row.label_ar };
+        }
+      });
+    });
+    var groups = data.groups_on_map || {};
+    Object.keys(groups).forEach(function (id) {
+      var g = groups[id];
+      if (g && (g.label_ar || g.label_en)) out[id] = { ar: g.label_ar || g.label_en, en: g.label_en || g.label_ar };
+    });
+    Object.keys(INJURY_JOINTS || {}).forEach(function (id) {
+      out[id] = { ar: INJURY_JOINTS[id].ar || INJURY_JOINTS[id].en, en: INJURY_JOINTS[id].en || INJURY_JOINTS[id].ar };
+    });
+    window.INJURY_REGION_LABELS = Object.assign(window.INJURY_REGION_LABELS || {}, out);
+    return window.INJURY_REGION_LABELS;
+  }).catch(function () { return {}; });
+  return injuryRegionLabelsPromise;
+}
 
 function bodyPartName(key) {
   const known = BODY_PARTS[key] && BODY_PARTS[key][lang];
@@ -6758,7 +6894,10 @@ function matchLibraryExercise(englishName) {
   let best = null;
   let bestScore = 0;
 
-  EXERCISE_LIBRARY.forEach(function (exercise) {
+  /* بنطابق على المكتبة كلها (libraryData) مش على المكتبة الأساسية بس — البحث كان
+     محصور في exercise-library.js + الدريلات، فأي تمرين في الفهرس الموسّع أو في
+     قوالب التأهيل كان بيقع من المطابقة ويرجع صف بإيده من غير صورة. */
+  (libraryData || EXERCISE_LIBRARY).forEach(function (exercise) {
     const enName = (exercise.name && exercise.name.en) ? exercise.name.en : '';
     if (!enName) return;
     const candidate = normaliseName(enName);
@@ -6894,7 +7033,17 @@ const CATEGORY_KEYS = {
   'hyrox': 'cat_hyrox',
   'agility': 'cat_agility',
   'conditioning': 'cat_conditioning',
-  'track': 'cat_track'
+  'track': 'cat_track',
+  /* أنواع الكتالوج الموحّد (library/exercises-unified.js) — الترجمة موجودة أصلًا */
+  'core': 'cat_core',
+  'rehab': 'cat_rehab',
+  'athletic': 'cat_athletic',
+  'mobility': 'cat_mobility',
+  'warmup': 'cat_warmup',
+  'testing': 'cat_testing',
+  'tactical': 'cat_tactical',
+  'speed': 'cat_speed',
+  'functional': 'cat_functional'
 };
 
 function categoryName(key) {
@@ -7353,6 +7502,7 @@ const obPhoneCode = document.getElementById('ob-phone-code');
 const obGoal = document.getElementById('ob-goal');
 const obFocusChips = document.getElementById('ob-focus-chips');
 const obWorkNature = document.getElementById('ob-work-nature');
+const obActivityRows = document.getElementById('ob-activity-rows');
 const obWorkNatureRows = document.getElementById('ob-work-nature-rows');
 const obTrainingDays = document.getElementById('ob-training-days');
 const obTrainingDaysRows = document.getElementById('ob-training-days-rows');
@@ -7622,7 +7772,11 @@ var navIdx = -1;
 var navRestoring = false;
 var navSkipPop = 0;
 var navLastAt = 0;
-var NAV_AUTH_SCREENS = ['welcome-screen', 'login-screen', 'signup-screen'];
+var accountPauseEmail = '';
+var accountPauseWatch = null;
+var accountPausePending = false;
+var accountPauseAvailable = false;
+var NAV_AUTH_SCREENS = ['welcome-screen', 'login-screen', 'signup-screen', 'account-paused-screen'];
 
 function navState(key, screenId, mode) {
   return { adamNav: 1, key: key, screen: screenId, mode: mode || '', i: navIdx };
@@ -7680,8 +7834,9 @@ window.addEventListener('popstate', function (event) {
   const st = event.state;
   if (navSkipPop > 0) { navSkipPop -= 1; return; }
   if (!st || !st.adamNav) return;
+  if (accountPauseEmail) return;
   const el = document.getElementById(st.screen);
-  if (!el) return;
+  if (!el || st.screen === 'account-paused-screen' || (st.screen === 'client-account-screen' && !accountPauseAvailable)) return;
   const signedIn = !!(typeof auth !== 'undefined' && auth && auth.currentUser);
   const isAuthScreen = NAV_AUTH_SCREENS.indexOf(st.screen) !== -1;
   /* بعد الدخول مانرجعش لشاشة الدخول، وبعد الخروج مانفتحش شاشة جوه الحساب */
@@ -7770,32 +7925,154 @@ function problemText(error) {
   return t('problem_generic');
 }
 
+/* تبديل اللغة والصفحة الرئيسية مخفية يترك بطاقاتها (الأسئلة الشائعة…) باللغة القديمة؛ نعيد رسمها عند ظهورها */
+var welcomeLangDirty = false;
+
+/* شاشة بيت حساب الشركة: خلفية هادية تحت لوحة الشركة بدل صفحة التسويق */
+function companyHomeScreen() {
+  let el = document.getElementById('company-home-screen');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'company-home-screen';
+    el.className = 'card hidden';
+    const h = document.createElement('h2');
+    h.className = 'cs-home-title';
+    h.textContent = t('store_admin_title');
+    el.appendChild(h);
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+
+/* ===== خروج للمدرب والإدارة =====
+   الاتنين مالهمش شاشة إعدادات حساب، وكان زرار الخروج الوحيد في التطبيق
+   اتنقل جوّه شاشة العميل. بنضيف صف خروج لكل واحد فيهم في آخر شاشته،
+   بنفس ستايل لينكات حساب العميل، ومن غير حذف حساب. */
+const LOGOUT_ON_SCREENS = ['account-paused-screen', 'trial-ended-screen', 'load-error-screen',
+  'provider-home-screen', 'subscription-screen', 'squads-screen', 'squad-screen', 'plan-screen', 'hub-screen'];
+
+function ensureRoleLogout(screenEl, id) {
+  if (!screenEl || document.getElementById(id)) return;
+  var box = document.createElement('div');
+  box.className = 'add-box account-action';
+  box.id = id;
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'link';
+  b.setAttribute('data-t', 'logout');
+  b.textContent = t('logout');
+  b.addEventListener('click', function () {
+    onboardingEditMode = false;
+    stopNotifListener();
+    brandCall('reset');
+    closeSessionOverlays();
+    signOut(auth);
+  });
+  box.appendChild(b);
+  screenEl.appendChild(box);
+}
+
+/* ===== تنظيف الشيتات عند تغيير الجلسة =====
+   الشيتات بتفتح بـ body.focus-open (وبتحبس السكرول)، وبتتقفل من زرار الإغلاق بتاعها
+   أو من كلاس hidden. مفيش حاجة كانت بتنضّفها لما الجلسة تتغيّر، فشيت مفتوح كان
+   بيفضل مفتوح فوق الحساب الجاي بعد تسجيل خروج ودخول — والصفحة تفضل معمّلة dim.
+   الدالة دي بتتنادى مع كل تغيير جلسة: خروج، دخول، تبديل حساب. */
+function closeSessionOverlays() {
+  /* الحاويات اللي بتفتح بـ focus-open أو sheet-open. القايمة الصريحة دي مغطّية
+     من index.html ومن app.js (كل عنصر بيتعمل عليه remove('hidden') مع قفل body)،
+     وفيها حاويات بتتعمل وقت الحاجة زي #day-summary و#ex-sheet. */
+  const SHEET_IDS = ['focus-mode', 'focus-mini', 'adam-plus', 'food-picker', 'safety-sheet',
+    'provider-sheet', 'eng-sheet', 'soc-sheet', 'story-sheet', 'story-view', 'chal-sheet',
+    'pts-sheet', 'plan-sheet', 'adam-role-sheet', 'ex-sheet', 'anat-overlay', 'bio-overlay',
+    'lightbox', 'day-summary', 'adam-story'];
+  /* مستثنيين بقصد: #ap-qc (شيت التشيك-إن اليومي) و#tour — مالهمش علاقة بالجلسة،
+     وبيتقفلوا بمنطقهم الخاص. */
+  const KEEP = { tour: 1 };
+  try {
+    SHEET_IDS.forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+    /* طبقة زيادة: أي حاوية تانية بتاخد id بآخر -sheet أو -overlay (زي شيتات
+       بتتعمل ديناميكيًا) بتتقفل كمان، من غير ما نلمس اللي في KEEP. */
+    /* أبناء body بس: في شيتات جوّانية جوه بانلات (#ax-sheet و#axb-sheet و#axt-sheet
+       في Explore وBuilder وTasks) مش بتفتح بنفسها، ولو أخدت hidden كانت هتفضل مخفية
+       للأبد بعد أول تغيير جلسة. */
+    /* الستوري: نقفله بدالته الأول لو موجودة، وبعدها نتأكد إنه مخفي ومفيش clip متبقي */
+    try { if (typeof storyClose === 'function') storyClose(); } catch (e) { /* الدالة مش متاحة */ }
+    const st = document.getElementById('adam-story');
+    if (st) { st.classList.add('hidden'); st.style.clipPath = ''; }
+    const extra = document.querySelectorAll('body > [id$="-sheet"], body > [id$="-overlay"], body > .ex-sheet-overlay');
+    for (let i = 0; i < extra.length; i++) {
+      const el = extra[i];
+      if (!el) continue;
+      /* استثناء بالـid، واستثناء أي حاجة جوّه شيت التشيك-إن أو التور */
+      if (el.id && KEEP[el.id]) continue;
+      if (el.closest && el.closest('#ap-qc, #tour')) continue;
+      el.classList.add('hidden');
+    }
+    /* شيت التشيك-إن: بيتشال خالص. quickCheck() بتبدأ بـ«لو النود موجود ارجع»، فمودال
+       قديم متبقي كان بيمنع تشيك-إن الجلسة الجديدة ويظهر بمحتوى الحساب القديم. */
+    const qc = document.getElementById('ap-qc');
+    if (qc) qc.remove();
+    document.body.classList.remove('focus-open', 'sheet-open', 'story-open', 'ap-qc-lock', 'mini-floating', 'fd-lock');
+    document.body.style.overflow = '';
+    document.body.style.position = '';
+    document.documentElement.style.overflow = '';
+  } catch (e) { /* أفضل جهد — ما نكسرش الخروج نفسه */ }
+}
+
 function showScreen(screen) {
+  /* حارس الصلاحية لازم يكون قبل أي إظهار/إخفاء: لوحة التحكم للأدمن بس. */
+  if (screen && screen.id === 'admin-panel-screen' && !isFullAdminAccount() && !isOwnerEmailNow()) screen = document.getElementById('client-screen');
+  if (accountPauseEmail && auth.currentUser && screen.id !== 'account-paused-screen') screen = document.getElementById('account-paused-screen');
   const shownId = (screen && screen.id) || '';
   if (shownId && lastShownScreenId && shownId !== lastShownScreenId) closeAdamPlusPanel();
+  if (shownId && shownId !== lastShownScreenId && typeof window.ADAM_ANALYSIS?.close === 'function') window.ADAM_ANALYSIS.close({ soft: true });
   if (shownId) lastShownScreenId = shownId;
   [welcomeScreen, trialEndedScreen, loginScreen, signupScreen, onboardingScreen, teamScreen, injuryScreen, teamViewScreen, medLibraryScreen, bookingsScreen, clientsScreen, clearanceScreen, adherenceScreen, classesScreen, classDetailScreen, providersScreen, providerHomeScreen, coachScreen, libraryScreen, mylibScreen, foodScreen, supplementsScreen, clientScreen, clientProfileScreen, subscriptionScreen, providerSubscriptionScreen, adminPanelScreen, chatScreen, chatInboxScreen, calculatorsScreen, progressScreen,
    // بالـ id مش بمتغيّر — showScreen بتشتغل قبل ما تعريفاتهم توصل
-   document.getElementById('verify-screen'), document.getElementById('load-error-screen'), document.getElementById('build-screen'), document.getElementById('notif-screen'), document.getElementById('complaints-screen'),
-   document.getElementById('squads-screen'), document.getElementById('squad-screen'), document.getElementById('plan-screen'), document.getElementById('hub-screen')].forEach(function (s) {
+   document.getElementById('verify-screen'), document.getElementById('load-error-screen'), document.getElementById('client-account-screen'), document.getElementById('account-paused-screen'), document.getElementById('build-screen'), document.getElementById('notif-screen'), document.getElementById('complaints-screen'),
+   document.getElementById('squads-screen'), document.getElementById('squad-screen'), document.getElementById('plan-screen'), document.getElementById('hub-screen'), document.getElementById('company-home-screen')].forEach(function (s) {
     if (s) s.classList.add('hidden');
   });
   screen.classList.remove('hidden');
+  /* صف خروج للمدرب (شاشة عملائي) وللإدارة (لوحة التحكم) — كل واحد في شاشته */
+  if (screen && screen.id === 'admin-panel-screen') ensureRoleLogout(screen, 'admin-logout');
+  if (screen && screen.id === 'clients-screen') {
+    try { if (!isFullAdminAccount()) ensureRoleLogout(screen, 'coach-logout'); } catch (e) { /* قبل ما الحساب يتحمّل */ }
+  }
+  /* فخ تسجيل الخروج: #logout-btn بقى جوّه شاشة حساب العميل بس، فالشاشات دي
+     كانت بتسيب المسجّل محبوس من غير أي طريقة يخرج. كل واحدة بتاخد صف خروج
+     في آخرها (ensureRoleLogout بتتخطى لو موجود، فمفيش تكرار). */
+  if (screen && LOGOUT_ON_SCREENS.indexOf(screen.id) !== -1) ensureRoleLogout(screen, screen.id + '-logout');
+  if (screen === welcomeScreen && welcomeLangDirty) {
+    welcomeLangDirty = false;
+    [function () { renderWelcomePillarDetail(currentWelcomePillar); }, renderWelcomeFaq, renderAudienceDeck, fillProviderApplySpecialtySelect]
+      .forEach(function (fn) { try { fn(); } catch (e) { /* اختياري */ } });
+  }
   if (screen && screen.id === 'injury-screen') injuryMapAttach();
   if (previewMode && screen !== clientScreen) { previewMode = false; personalMode = false; paintPreviewBar(); }
   paintNotifBell(screen);
-  logoutButton.classList.toggle('hidden', screen === loginScreen || screen === signupScreen || screen === welcomeScreen);
+  /* تسجيل الخروج وحذف الحساب اتنقلوا جوّه شاشة إعدادات الحساب نفسها،
+     فمش محتاجين toggle هنا — الشاشة اللي بتظهر وبتختفي هي اللي بتحكم فيهم. */
   const delAccBtn = document.getElementById('delete-account-btn');
-  if (delAccBtn) delAccBtn.classList.toggle('hidden', screen === loginScreen || screen === welcomeScreen || screen === signupScreen || screen.id === 'load-error-screen' || !(auth && auth.currentUser));
+  if (delAccBtn) delAccBtn.classList.toggle('hidden', !(auth && auth.currentUser));
   // الزرار الثابت تحت بيظهر بعد ما زرار الهيرو يعدّي بس — قبل كده
   // بيبقى تكرار لزرار ظاهر قدام عين الزائر أصلًا
   welcomeStickyCta.classList.add('hidden');
-  // الشريط السفلي بتاع العميل بيبان على شاشته بس.
-  // بندوّر عليه هنا مش بمتغيّر فوق، لأن showScreen بتشتغل قبل ما
-  // تعريفات عناصر شاشة العميل توصل لدورها في التحميل
+  // شريط العميل يفضل ظاهر في متابعته هو، من غير إظهاره للمدرب على متابعة العميل.
   const appbarEl = document.getElementById('client-appbar');
-  if (appbarEl) appbarEl.classList.toggle('hidden', screen !== clientScreen);
+  const isOwnProgress = screen === progressScreen && progressReturnScreen === clientScreen &&
+    !!clientEmail && progressTargetEmail === clientEmail;
   document.body.classList.toggle('on-client', screen === clientScreen);
+  document.body.classList.toggle('on-progress', screen === progressScreen);
+  if (appbarEl) syncAppbar(screen, isOwnProgress);
+  /* جارد الـlayout (adam-layout-guard.js) بيتنادى مع كل شاشة — مش بس لما الـbody يتغيّر،
+     لأن الشاشات بتتبدّل بكلاس hidden ومش كل تبديل بيزوّد عقدة في الـbody. */
+  try { if (window.ADAM_LAYOUT_GUARD && window.ADAM_LAYOUT_GUARD.apply) window.ADAM_LAYOUT_GUARD.apply(); } catch (e) { /* الملف مش محمّل */ }
+  window.ADAM_DOCK?.refresh();
   document.body.classList.toggle('on-welcome', screen === welcomeScreen);
   if (screen === welcomeScreen) updateStickyCta();
   // نقفل الاشتراك اللحظي أول ما نسيب شاشة الكلاس عشان الاستهلاك
@@ -8012,7 +8289,11 @@ document.getElementById('login-btn').addEventListener('click', async function ()
     await signInWithEmailAndPassword(auth, email, password);
     loginMessage.textContent = '';
   } catch (error) {
-    loginMessage.textContent = t('bad_login');
+    const code = (error && error.code) || '';
+    if (code === 'auth/too-many-requests') loginMessage.textContent = t('reset_wait');
+    else if (code === 'auth/network-request-failed') loginMessage.textContent = t('problem_network');
+    else if (code === 'auth/invalid-email') loginMessage.textContent = t('bad_email');
+    else loginMessage.textContent = t('bad_login');
   }
 });
 
@@ -8113,11 +8394,55 @@ async function googleSignIn(messageEl) {
 
 document.getElementById('login-google-btn').addEventListener('click', function () { googleSignIn(loginMessage); });
 
+/* داخل تطبيق iPhone: جوجل ترفض صفحة الدخول داخل التطبيق، ووجود زر جوجل يُلزمنا أيضًا
+   بزر «تسجيل الدخول باستخدام Apple» (قاعدة أبل 4.8). لذلك نخفي زر جوجل هناك فقط،
+   ويبقى الدخول بالبريد وكلمة المرور. الموقع وتطبيق أندرويد كما هما. */
+(function hideGoogleInIosApp() {
+  const C = window.Capacitor;
+  const ios = !!(C && typeof C.getPlatform === 'function' && C.getPlatform() === 'ios');
+  if (!ios) return;
+  ['login-google-btn', 'signup-google-btn'].forEach(function (id) {
+    const b = document.getElementById(id);
+    if (!b || !b.parentElement) return;
+    b.parentElement.querySelectorAll('.google-btn, .google-hint, .or-sep').forEach(function (el) { el.hidden = true; el.style.display = 'none'; });
+  });
+})();
+
+/* زر الرجوع في هاتف أندرويد داخل التطبيق: يغلق النافذة المفتوحة أولًا، ومن شاشة
+   التسجيل أو الدخول يعود إلى الرئيسية، وإلا يرجع خطوة، وفي أول شاشة يُصغّر التطبيق.
+   الموقع وتطبيق iPhone لا يتأثران. */
+(function androidBackButton() {
+  const C = window.Capacitor;
+  if (!C || typeof C.getPlatform !== 'function' || C.getPlatform() !== 'android') return;
+  const App = C.Plugins && C.Plugins.App;
+  if (!App || typeof App.addListener !== 'function') return;
+  function shown(e) {
+    if (!e) return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+  }
+  App.addListener('backButton', function () {
+    const closers = document.querySelectorAll('#ap-qc-x, #ap-close, [aria-label="close"], [aria-label="Close"], [aria-label="إغلاق"]');
+    for (let i = closers.length - 1; i >= 0; i--) {
+      if (shown(closers[i])) { closers[i].click(); return; }
+    }
+    const authBack = ['signup-back-welcome-btn', 'login-back-welcome-btn'];
+    for (let j = 0; j < authBack.length; j++) {
+      const b = document.getElementById(authBack[j]);
+      if (shown(b)) { b.click(); return; }
+    }
+    if (typeof navCanGoBack === 'function' && navCanGoBack()) { history.back(); return; }
+    if (typeof App.minimizeApp === 'function') App.minimizeApp();
+    else if (typeof App.exitApp === 'function') App.exitApp();
+  });
+})();
+
 logoutButton.addEventListener('click', function () {
   // لو كان بيعدّل بروفايله وخرج، الوضع ما يفضلش متعلّق لحد بعده
   onboardingEditMode = false;
   stopNotifListener();
   brandCall('reset');
+  closeSessionOverlays();
   signOut(auth);
 });
 
@@ -8176,7 +8501,7 @@ async function wipeOwnAccount(email) {
   await killSub('inbody', 'scans');
   for (const col of ['injuryReports', 'consultRequests', 'bookings', 'storeOrders', 'providerReviews']) await killWhere(col);
   for (const n of ['health', 'physio', 'wearables', 'engage', 'progressPhotos', 'pub', 'pushTokens', 'reminders', 'workouts', 'rehab', 'nutrition', 'activity', 'inbody', 'checkins', 'progress', 'foodlog', 'chats']) {
-    try { const sn = await getDoc(doc(db, n, email)); if (sn.exists()) await kill(doc(db, n, email)); } catch (e) { failed++; }
+    try { const sn = await getDoc(doc(db, n, email)); if (sn.exists()) await kill(doc(db, n, email)); } catch (e) { if (!(n === 'reminders' && e && e.code === 'permission-denied')) failed++; } // reminders: القواعد بتمنع قراءتها، زي rehabPhotos
   }
   /* صور التأهيل: لو القاعدة لسه ماتنشرتش القراءة بتترفض والمستند أصلًا مايقدرش يكون اتكتب — ده مش فشل */
   try { const sn = await getDoc(doc(db, 'rehabPhotos', email)); if (sn.exists()) await kill(doc(db, 'rehabPhotos', email)); }
@@ -8199,10 +8524,17 @@ delAccountButton.addEventListener('click', function () {
   ov.id = 'delacc-overlay';
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-modal', 'true');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:90;background:var(--bg,#060709);display:flex;align-items:center;justify-content:center;padding:16px';
   const box = document.createElement('div');
   box.className = 'card';
-  box.style.cssText = 'max-width:420px;width:100%';
+  box.style.cssText = 'max-width:420px;width:100%;max-height:calc(100% - 8px);overflow:auto';
+  const art = document.createElement('div');
+  art.className = 'account-paused-art';
+  art.setAttribute('aria-hidden', 'true');
+  const artImg = document.createElement('img');
+  artImg.src = 'assets/landing/adam-account-deleted.webp';
+  artImg.alt = ''; artImg.width = 920; artImg.height = 920; artImg.decoding = 'async';
+  art.appendChild(artImg);
   const h = document.createElement('h3'); h.textContent = t('delacc_title');
   const warn = document.createElement('p'); warn.className = 'hint-text'; warn.textContent = t('delacc_warn');
   const lbl = document.createElement('label'); lbl.className = 'field-label'; lbl.textContent = t('delacc_type') + ' ' + email;
@@ -8210,7 +8542,7 @@ delAccountButton.addEventListener('click', function () {
   const msg = document.createElement('p'); msg.className = 'message';
   const go = document.createElement('button'); go.type = 'button'; go.className = 'delete'; go.textContent = t('delacc_confirm'); go.disabled = true;
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'secondary'; cancel.textContent = t('delacc_cancel');
-  box.append(h, warn, lbl, inp, msg, go, cancel);
+  box.append(art, h, warn, lbl, inp, msg, go, cancel);
   ov.appendChild(box);
   document.body.appendChild(ov);
   inp.focus();
@@ -8257,7 +8589,95 @@ delAccountButton.addEventListener('click', function () {
   });
 });
 
+/* Account pause changes only the state flag on the existing client. */
+function paintAccountPaused(email) {
+  accountPauseEmail = email;
+  document.getElementById('account-pause-dialog').close();
+  stopNotifListener();
+  const resume = document.getElementById('account-pause-resume');
+  resume.disabled = false;
+  document.getElementById('account-pause-resume-status').textContent = '';
+  showScreen(document.getElementById('account-paused-screen'));
+  document.getElementById('account-paused-title').focus();
+}
+
+function clearAccountPauseWatch() {
+  if (accountPauseWatch) accountPauseWatch();
+  accountPauseWatch = null;
+}
+
+function watchOwnAccountPause(email, seq) {
+  clearAccountPauseWatch();
+  accountPauseWatch = onSnapshot(doc(db, 'clients', email), function (snap) {
+    if (seq !== routeSeq || accountPausePending || snap.metadata.hasPendingWrites || snap.metadata.fromCache || !snap.exists()) return;
+    if (snap.data().accountPaused === true) {
+      if (accountPauseEmail !== email) paintAccountPaused(email);
+    } else if (accountPauseEmail === email) {
+      accountPauseEmail = '';
+      routeUser(auth.currentUser);
+    }
+  }, function () { /* Re-read on the next sign-in if the live listener is unavailable. */ });
+}
+
+const accountPauseDialog = document.getElementById('account-pause-dialog');
+const accountPauseConfirm = document.getElementById('account-pause-confirm');
+const accountPauseCancel = document.getElementById('account-pause-cancel');
+const accountPauseStatus = document.getElementById('account-pause-status');
+const accountPauseResume = document.getElementById('account-pause-resume');
+const accountPauseResumeStatus = document.getElementById('account-pause-resume-status');
+
+document.getElementById('client-account-open').addEventListener('click', function () {
+  if (accountPauseAvailable && !accountPauseEmail && !previewMode) showScreen(document.getElementById('client-account-screen'));
+});
+document.getElementById('client-account-back').addEventListener('click', function () { showScreen(clientProfileScreen); });
+document.getElementById('client-account-delete').addEventListener('click', function () { delAccountButton.click(); });
+document.getElementById('client-account-pause').addEventListener('click', function () {
+  if (!accountPauseAvailable || accountPausePending || !auth.currentUser || accountPauseEmail || previewMode || accountPauseDialog.open) return;
+  accountPauseStatus.textContent = '';
+  accountPauseDialog.showModal();
+});
+accountPauseCancel.addEventListener('click', function () { if (!accountPausePending) accountPauseDialog.close(); });
+accountPauseDialog.addEventListener('cancel', function (event) { if (accountPausePending) event.preventDefault(); });
+
+async function changeOwnAccountPause(paused) {
+  const user = auth.currentUser;
+  if (!user || !user.email || !accountPauseAvailable || currentProviderEmail || previewMode || accountPausePending) return;
+  const email = user.email.toLowerCase();
+  if (paused ? (!accountPauseDialog.open || accountPauseEmail) : accountPauseEmail !== email) return;
+  const msg = paused ? accountPauseStatus : accountPauseResumeStatus;
+  const btn = paused ? accountPauseConfirm : accountPauseResume;
+  accountPausePending = true;
+  btn.disabled = true;
+  accountPauseCancel.disabled = true;
+  msg.textContent = t('pause_status_pending');
+  try {
+    if (navigator.onLine === false) throw new Error('offline');
+    await updateDoc(doc(db, 'clients', email), { accountPaused: paused });
+  } catch (error) {
+    msg.textContent = t('pause_status_failed');
+    return;
+  } finally {
+    accountPausePending = false;
+    btn.disabled = false;
+    accountPauseCancel.disabled = false;
+  }
+  if (auth.currentUser !== user) return;
+  msg.textContent = '';
+  if (paused) {
+    paintAccountPaused(email);
+  } else {
+    accountPauseEmail = '';
+    showRouteLoading();
+    try { await routeUser(user); } finally { hideRouteLoading(); }
+  }
+}
+accountPauseConfirm.addEventListener('click', function () { changeOwnAccountPause(true); });
+accountPauseResume.addEventListener('click', function () { changeOwnAccountPause(false); });
+
 onAuthStateChanged(auth, async function (user) {
+  /* أي تغيير في الجلسة (خروج، دخول، تبديل حساب) بيقفل أي شيت مفتوح
+     وبيشيل focus-open وكلاس الحبس، قبل ما الشاشة الجديدة تترسم. */
+  closeSessionOverlays();
   showRouteLoading();
   try { await routeUser(user); } finally { hideRouteLoading(); hideBootSplash(); }
 });
@@ -8265,7 +8685,35 @@ onAuthStateChanged(auth, async function (user) {
 /* رسمات الشاشات الفاضية (مكتبة hairline — MIT). بتتحمّل لما الشاشة الفاضية تظهر بس، فمفيش أثر على سرعة الفتح */
 function addFig(parent, name) { const d = document.createElement('div'); d.className = 'state-art state-fig'; parent.appendChild(d); adamFigure(d, name); return d; }
 const ADAM_ART = { barbell: 1, kettlebell: 1, scale: 1, stopwatch: 1, shoe: 1, pulse: 1, plate: 1, pitch: 1, firstaid: 1, trophy: 1 };
+/* شخصية ADAM (adam-icons/*.webp) مكان الرسمات الخطية في الشاشات الفاضية — من تصميم v6.
+   القفل والخزنة والموبايل بيفضلوا رسمات خطية لأنها شاشات تنبيه مش شاشات فاضية */
+const ADAM_CHAR_ART = { barbell: 'training', kettlebell: 'training', plate: 'food', firstaid: 'injury', trophy: 'trophy', pitch: 'team', basket: 'store', cabinet: 'team', stopwatch: 'hourglass', shoe: 'run', pulse: 'pulse', scale: 'progress', rest: 'stretch', physio: 'physio' };
+/* رسمة ADAM فوق جملة «فاضي» القصيرة (من معرض الصور: مكتبتي، الدفتر، الملاحظات) */
+function adamEmptyArt(p, icon) { try { const im = document.createElement('img'); im.className = 'adam-empty-img'; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = 'adam-icons/' + icon + '.webp'; im.onerror = () => im.remove(); p.classList.add('has-adam-empty'); p.prepend(im); } catch (e) { /* اختياري */ } }
 function adamFigure(host, name) {
+  /* شخصية ADAM في وضع الإصابة (شال على الدراع) — راجل/ست، من الأصول الجديدة assets/v6/injured-* */
+  if (name === 'adambody') {
+    const body = document.createElement('img');
+    body.className = 'adam-char-art adam-injured';
+    body.src = 'assets/v6/injured-' + (injuryMapSex() === 'female' ? 'f' : 'm') + '-896.jpg';
+    body.alt = ''; body.loading = 'lazy'; body.decoding = 'async';
+    body.setAttribute('aria-hidden', 'true');
+    body.onerror = function () { body.remove(); };
+    host.classList.add('has-char-art');
+    host.appendChild(body);
+    return;
+  }
+  if (ADAM_CHAR_ART[name]) {
+    const im = document.createElement('img');
+    im.className = 'adam-char-art';
+    im.src = 'adam-icons/' + ADAM_CHAR_ART[name] + '.webp';
+    im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+    im.setAttribute('aria-hidden', 'true');
+    im.onerror = function () { im.remove(); };
+    host.classList.add('has-char-art');
+    host.appendChild(im);
+    return;
+  }
   if (ADAM_ART[name]) {
     import('./adam-art.js').then(function (m) { if (host.isConnected) m.art(name, host); }).catch(function () { /* من غير رسمة: الكلام لوحده كفاية */ });
     return;
@@ -8356,8 +8804,13 @@ function resetLoadErrorSlowHint() {
 })();
 
 async function routeUser(user) {
+  clearAccountPauseWatch();
+  accountPauseAvailable = false;
+  document.getElementById('client-account-open').classList.add('hidden');
   if (!user) {
     routeSeq++;
+    accountPauseEmail = '';
+    accountPauseDialog.close();
     currentProviderEmail = '';
     currentProviderSpecialty = '';
     currentProviderSpecialties = [];
@@ -8370,7 +8823,7 @@ async function routeUser(user) {
 
   const email = user.email.toLowerCase();
   const mySeq = ++routeSeq;
-  startNotifListener(email);
+  if (accountPauseEmail !== email) accountPauseEmail = '';
   upsertUserRegistry(user);
 
   /* قراءة مستند العميل بتبدأ دلوقتي بالتوازي مع قراءة المتخصص (بدل ما تستنى لحد ما الأولى تخلص) = أسرع في الدخول.
@@ -8419,6 +8872,7 @@ async function routeUser(user) {
   if (isLegacyCoach || loginSpecs.indexOf('coach') !== -1) {
     currentProviderEmail = email;
     currentProviderSpecialty = 'coach';
+    startNotifListener(email);
     currentProviderSpecialties = isLegacyCoach ? ['coach'] : loginSpecs;
     currentProviderData = providerData;
     brandCall('apply', email);
@@ -8436,6 +8890,7 @@ async function routeUser(user) {
     currentProviderEmail = email;
     currentProviderSpecialties = loginSpecs;
     currentProviderSpecialty = loginSpecs[0] || '';
+    startNotifListener(email);
     currentProviderData = providerData;
     brandCall('apply', email);
     showScreen(clientsScreen);
@@ -8470,8 +8925,33 @@ async function routeUser(user) {
       showVerifyScreen(user);
       return;
     }
+    accountPauseAvailable = !!(clientData && clientData.onboarded && !providerReadFailed);
+    document.getElementById('client-account-open').classList.toggle('hidden', !accountPauseAvailable);
+    if (accountPauseAvailable) {
+      watchOwnAccountPause(email, mySeq);
+      if (clientData.accountPaused === true) {
+        paintAccountPaused(email);
+        return;
+      }
+    }
+    accountPauseEmail = '';
+    startNotifListener(email);
     if (verifyPending(user, clientData)) verifySoftStart(user);
-    else renderVerifyBanner(null);
+    else renderVerifyBanner(user);
+
+    /* حساب الشركة (جيم / نادٍ / متجر) ليس عميلًا: لا يظهر له استبيان العميل.
+       لوحة الشركة (company-store.js) تفتح فوق الصفحة الرئيسية */
+    if (!clientData) {
+      let isCompany = false;
+      try {
+        const cs = await withReadTimeout(getDoc(doc(db, 'companies', email)), 15000);
+        isCompany = !!(cs && cs.exists() && cs.data().active === true);
+      } catch (e) { isCompany = false; }
+      if (mySeq !== routeSeq) return;
+      /* حساب الشركة مش عميل ومش زائر: بيفتح على شاشته هو، مش على صفحة التسويق.
+         لوحة الشركة نفسها (company-store.js) بتفتح فوقها أوتوماتيك. */
+      if (isCompany) { showScreen(companyHomeScreen()); return; }
+    }
 
     if (!clientData || !clientData.onboarded) {
       onboardingEmail = email;
@@ -8578,7 +9058,7 @@ function paintClientsList() {
   clientsList.innerHTML = '';
   const list = clientsFiltered();
   list.slice(0, clientsShown).forEach(function (c) {
-    showClientRow(c.email, c.name, c.sport, c.injury, c.photo);
+    showClientRow(c.email, c.name, c.sport, c.injury, c.photo, c.lastActiveAt);
   });
   const more = document.getElementById('clients-more');
   const left = list.length - Math.min(clientsShown, list.length);
@@ -8704,6 +9184,7 @@ async function loadClients() {
         dob: data.dob || null,
         photo: (typeof data.photo === 'string' && /^(data:image\/|https:\/\/)/.test(data.photo)) ? data.photo : '',
         injury: injuryCounts[clientDoc.id] || 0,
+        lastActiveAt: String(data.lastActiveAt || ''),
         createdAt: String(data.createdAt || data.trialStartedAt || '')
       };
     }).sort(function (a, b) {
@@ -8812,7 +9293,7 @@ function adherenceFor(progressData, logData, dates) {
   };
 }
 
-const ADH_STATE_ORDER = { silent: 0, slipping: 1, active: 2 };
+const ADH_STATE_ORDER = { silent: 0, slipping: 1, active: 2, paused: 3 };
 
 async function loadAdherence() {
   const listBox = document.getElementById('adh-list');
@@ -8876,6 +9357,7 @@ async function loadAdherence() {
       const logData = logSnap && logSnap.exists() ? logSnap.data() : null;
 
       const stats = adherenceFor(progressData, logData, dates);
+      if (clientDoc.data().accountPaused === true) stats.state = 'paused';
       /* ADAM+: جاهزية يومية وألم من checkins/{email}.plus (قراءة بس، أي خطأ يتبلع) */
       let plusInfo = null;
       try {
@@ -8927,7 +9409,7 @@ async function loadAdherence() {
 }
 
 function adhNeedsAttention(row) {
-  return row.stats.state !== 'active' || row.waiting > 0;
+  return row.stats.state !== 'paused' && (row.stats.state !== 'active' || row.waiting > 0);
 }
 
 const ADH_FILTERS = ['attention', 'all', 'active'];
@@ -9312,7 +9794,31 @@ function renderCoachTiles() {
   });
 }
 
-async function showClientRow(email, name, sport, injuryCount, photo) {
+/* سطر حالة العميل في قائمة المدرب: آخر تمرين (من الجلسات) أو آخر دخول، بلون حسب المدة */
+function ccDaysSince(stampOrIso) {
+  if (!stampOrIso) return -1;
+  const d = String(stampOrIso).slice(0, 10);
+  const a = new Date(d + 'T12:00:00'), b = new Date(todayStamp + 'T12:00:00');
+  if (isNaN(a.getTime())) return -1;
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+function ccAgo(n) {
+  if (n === 0) return sqL('اليوم', 'today');
+  if (n === 1) return sqL('أمس', 'yesterday');
+  if (n === 2) return sqL('منذ يومين', '2 days ago');
+  if (n <= 10) return sqL('منذ ' + n + ' أيام', n + ' days ago');
+  return sqL('منذ ' + n + ' يومًا', n + ' days ago');
+}
+function ccPaintStatus(el, lastWorkout, lastActive) {
+  const w = ccDaysSince(lastWorkout);
+  const a = ccDaysSince(lastActive);
+  const n = w >= 0 ? w : a;
+  if (n < 0) { el.textContent = sqL('لم يفتح التطبيق بعد', 'Has not opened the app yet'); el.className = 'client-status cc-st-none'; return; }
+  el.textContent = (w >= 0 ? sqL('آخر تمرين ', 'Last workout ') : sqL('آخر دخول ', 'Last seen ')) + ccAgo(n);
+  el.className = 'client-status ' + (n <= 3 ? 'cc-st-ok' : (n <= 7 ? 'cc-st-warn' : 'cc-st-late'));
+}
+
+async function showClientRow(email, name, sport, injuryCount, photo, lastActiveAt) {
   /*
    * كانت سطور طويلة تحت بعض، والمدرب بينزل كتير عشان يلاقي عميل.
    * بقت مربعات: الحروف الأولى في دايرة، الاسم، رياضته، وحالة
@@ -9356,6 +9862,8 @@ async function showClientRow(email, name, sport, injuryCount, photo) {
   status.className = 'client-status none';
   // نص قصير — المربع ضيق والجملة الطويلة كانت بتتلف على سطرين
   status.textContent = t('cc_idle');
+  /* سطر الحالة (من v6 «عملائي»): آخر دخول من مستند العميل نفسه، من غير قراءة زيادة */
+  ccPaintStatus(status, '', lastActiveAt);
   item.appendChild(status);
 
   if (injuryCount) {
@@ -9392,7 +9900,9 @@ async function showClientRow(email, name, sport, injuryCount, photo) {
     const progressDoc = await getDoc(doc(db, 'progress', email));
     if (progressDoc.exists() && progressDoc.data().date === today) {
       status.textContent = fill('done_count', { n: (progressDoc.data().done || []).length });
-      status.classList.remove('none');
+      status.className = 'client-status cc-st-ok';
+    } else if (progressDoc.exists() && Array.isArray(progressDoc.data().sessions) && progressDoc.data().sessions.length) {
+      ccPaintStatus(status, progressDoc.data().sessions[0].date || '', lastActiveAt);
     }
   } catch (error) {
     // مش مشكلة
@@ -9565,6 +10075,8 @@ function libraryEntryById(id) {
   for (let i = 0; i < list.length; i++) {
     if (list[i] && list[i].id === id) return list[i];
   }
+  /* معرّف قديم (فهرس/تفاصيل) لتمرين بقى في الكتالوج الموحّد — بنلاقيه بالـalias */
+  if (unifiedById && unifiedById.has(id)) return unifiedById.get(id);
   return null;
 }
 
@@ -10949,7 +11461,15 @@ document.getElementById('apply-template-btn').addEventListener('click', async fu
   // نحمّل المكتبة (لو مش محمّلة) وندوّر على صورة لكل تمرين بالاسم الإنجليزي
   coachMessage.textContent = t('matching_images');
   try {
-    if (!libraryData) {
+    /* الكتالوج الموحّد الأول — من غير شرط، لأن libraryData بيبدأ
+       ب EXERCISE_LIBRARY فكان الشرط بيمنع تحميل الموحّد خالص.
+       الدالة cached بـunifiedState فمفيش تكلفة لو محمّل. */
+    const okUnified = await loadUnifiedLibrary();
+    if (okUnified) {
+      await loadCautionIndex();
+      applyUnifiedCautions();
+    }
+    if (!okUnified && !libraryData) {
       const response = await fetch(LIBRARY_URL);
       libraryData = await response.json();
     }
@@ -10958,21 +11478,51 @@ document.getElementById('apply-template-btn').addEventListener('click', async fu
     return;
   }
 
+  /*
+   * المكتبة بقت محلية ومفيش فيها حقل images، فالمطابقة القديمة بـ findLibraryImage
+   * كانت بترجع فاضي دايمًا — يعني تمارين قالب التأهيل كانت بتتضاف من غير أي صورة.
+   * دلوقتي بنربط كل تمرين بصفه في المكتبة بالاسم الإنجليزي وناخد منه صورته
+   * (نفس libMediaUrl اللي بتستخدمها كروت المكتبة والبرنامج) ومعرّفه.
+   */
+  if (!libraryData) await loadUnifiedLibrary();
+  /* لو الكتالوج مش موجود خالص، منسيبش المطابقة تقول «٠ من N» —
+     ده بيوهم إن التمارين مش في المكتبة وهي أصلًا مش متاحة. */
+  if (!libraryData) {
+    coachMessage.textContent = lang === 'en'
+      ? 'The exercise library is not available right now — the template was added without images or links. Try again in a moment.'
+      : 'مكتبة التمارين مش متاحة دلوقتي — القالب اتضاف من غير صور ولا ربط. جرّب تاني بعد لحظة.';
+    return;
+  }
+  await ensureExtraLibrary();
   let matched = 0;
+  let totalEx = 0;
+  const unmatched = [];
   template.phases.forEach(function (phase, phaseIndex) {
     phase.exercises.forEach(function (source, exIndex) {
-      const image = findLibraryImage(source.name.en);
-      if (image) {
-        coachRehab.phases[phaseIndex].exercises[exIndex].image = image;
+      const en = source.name && source.name.en;
+      totalEx++;
+      const entry = en ? matchLibraryExercise(en) : null;
+      if (!entry) { unmatched.push(en || '—'); return; }
+      const item = coachRehab.phases[phaseIndex].exercises[exIndex];
+      item.libId = entry.id;
+      const media = libMediaUrl(entry);
+      if (media) {
+        item.imageUrl = media;
+        item.image = '';
         matched++;
       }
     });
   });
 
   showRehab();
-  coachMessage.textContent = matched
-    ? fill('images_matched', { n: matched }) + ' — ' + t('template_loaded')
-    : t('template_loaded');
+  /* مفيش تمرين بيسيب فاضي من غير سبب: بنقول كام اتطابق من كام،
+     ولو فيه تمارين مالها تطابق في المكتبة بنسمّيها. */
+  const base = fill('images_matched', { n: matched }) + ' — ' + t('template_loaded');
+  coachMessage.textContent = unmatched.length
+    ? base + ' · ' + (lang === 'en'
+        ? (totalEx - unmatched.length) + '/' + totalEx + ' exercises matched, ' + unmatched.length + ' with no catalogue match: ' + unmatched.slice(0, 3).join(', ')
+        : (totalEx - unmatched.length) + '/' + totalEx + ' تمرين اتطابق، و' + unmatched.length + ' مالهمش تطابق في المكتبة: ' + unmatched.slice(0, 3).join('، '))
+    : base;
 });
 
 function fillBodyParts() {
@@ -11999,11 +12549,18 @@ const libImageInput = document.getElementById('lib-image-input');
 
 async function ensureLibraryImagesLoaded() {
   if (libraryImagesLoaded) return;
+  const cachedImages = libCacheGet('libraryImages');
+  if (cachedImages) {
+    Object.keys(cachedImages).forEach(function (k) { libraryImagesMap[k] = cachedImages[k]; });
+    libraryImagesLoaded = true;
+    return;
+  }
   try {
     const snapshot = await getDocs(collection(db, 'libraryImages'));
     snapshot.forEach(function (docSnap) {
       libraryImagesMap[docSnap.id] = docSnap.data();
     });
+    libCacheSet('libraryImages', libraryImagesMap);
     libraryImagesLoaded = true;
   } catch (error) {
     // هيفضل يعرض المكتبة من غير صور لو فشل التحميل
@@ -12062,6 +12619,7 @@ if (libImageInput) {
         updatedAt: new Date().toISOString(),
         updatedBy: authEmailLower()
       }, { merge: true });
+      libCacheDrop('libraryImages');
       libraryImagesMap[key] = { photo: compressed };
       setLibraryImageMessage(t('image_uploaded'));
       refreshLibraryImageViews();
@@ -12289,6 +12847,184 @@ function writeRemoteLibraryCache(remote) {
   }
 }
 
+/* ===== الكتالوج الموحّد (library/exercises-unified.js) =====
+   الملف ده هو المكتبة الجديدة: ١٣٥٧ تمرين بأسماء عربي وإنجليزي وصور ADAM،
+   ومولّد من مكتبة الموقع + الفهرس + الدريلات + التأهيل. قبل كده كانت الشاشة
+   بتقرا exercise-library.js (١٠٢) + فهرس موسّع + free-exercise-db الأجنبي. */
+const UNIFIED_LIBRARY_URL = 'library/exercises-unified.js?v=2';
+let unifiedState = 'idle';
+let unifiedRetried = false;
+/* الكتالوج الموحّد بعد التحويل + خريطة المعرّفات (الأساسية والقديمة) */
+let unifiedList = null;
+let unifiedById = null;
+let cautionIndex = null;
+
+function unifiedToLib(u) {
+  if (!u || !u.id) return null;
+  const ar = u.ar || u.en || u.id;
+  const en = u.en || u.ar || u.id;
+  const out = {
+    id: u.id,
+    name: { ar: ar, en: en },
+    category: u.cat || 'strength',
+    equipment: u.eq || 'other',
+    primaryMuscles: (u.pm || []).slice(),
+    secondaryMuscles: (u.sm || []).slice(),
+    level: u.level || 2,
+    subcategory: u.sub || '',
+    images: u.imgPath ? [u.imgPath] : [],
+    /* المعرّفات القديمة للتمرين نفسه (ids) — برامج العملاء المحفوظة
+       و EXERCISE_DETAILS لسه بتنادي بالـid القديم، فبنحتفظ بيهم للربط. */
+    _aliasIds: (u.ids || []).slice(),
+    _unified: 1
+  };
+  /* المسار جاهز في الكتالوج (media/ex7/xxx.svg). لو مفيش مسار بنسيب _media
+     فاضية عشان libMediaUrl تجرّب صور ADAM المتحركة (EXERCISE_WEBP) بعدها. */
+  if (u.imgPath) out._media = u.imgPath;
+  return out;
+}
+
+function buildUnifiedIdMap(list) {
+  const map = new Map();
+  (list || []).forEach(function (ex) {
+    if (!ex || !ex.id) return;
+    map.set(ex.id, ex);
+  });
+  (list || []).forEach(function (ex) {
+    if (!ex) return;
+    (ex._aliasIds || []).forEach(function (alias) {
+      if (alias && !map.has(alias)) map.set(alias, ex);
+    });
+  });
+  return map;
+}
+
+/* تحذيرات الإصابات (cautions) مش موجودة في الكتالوج الموحّد، لكنها موجودة
+   في الفهرس الموسّع والتمارين الأصلية. بنجمعها بالـid والـalias والاسم
+   الإنجليزي ونحطّها على تمارين الكتالوج عشان فلتر العميل وبانر التحذير
+   مايفضلوش فاضيين. */
+function buildCautionIndex(rows) {
+  const map = new Map();
+  (rows || []).forEach(function (ex) {
+    if (!ex) return;
+    const ca = ex.cautions || ex.ca || [];
+    if (!ca.length) return;
+    if (ex.id) map.set(ex.id, ca);
+    const nm = ex.name || ex.n;
+    const en = nm && (typeof nm === 'object' ? nm.en : nm);
+    if (en) map.set('n:' + normaliseName(en), ca);
+  });
+  cautionIndex = map;
+  return map;
+}
+
+/* تحذيرات الإصابات من ملف الفهرس مباشرة — من غير ما نحمّل المكتبة القديمة
+   كلها ولا نستدعي ensureExtraLibrary لما الكتالوج الموحّد ناجح. */
+let cautionPromise = null;
+function loadCautionIndex() {
+  if (cautionIndex) return Promise.resolve(cautionIndex);
+  if (cautionPromise) return cautionPromise;
+  cautionPromise = import('./library/exercises-index.js?v=f9').then(function (mod) {
+    return buildCautionIndex(mod.EXERCISE_INDEX || []);
+  }).catch(function () {
+    cautionPromise = null;
+    return cautionIndex || new Map();
+  });
+  return cautionPromise;
+}
+
+/* تمارين التأهيل في الكتالوج الموحّد مالهاش _rehab (مصدرها القوالب).
+   بنربطها بالاسم الإنجليزي، واللي مالوش تطابق بنسيبه من غير علامة
+   ونسجّله في التقرير بدل ما نخمّن. */
+let rehabLinkReport = { linked: 0, unmatched: [] };
+function linkUnifiedRehab() {
+  if (!unifiedList) return rehabLinkReport;
+  const byName = new Map();
+  rehabLibEntries().forEach(function (entry) {
+    const en = entry && entry.name && entry.name.en;
+    if (en) byName.set(normaliseName(en), entry._rehab);
+  });
+  let linked = 0;
+  const unmatched = [];
+  unifiedList.forEach(function (ex) {
+    if (!ex || ex.category !== 'rehab') return;
+    const en = ex.name && ex.name.en;
+    const hit = en ? byName.get(normaliseName(en)) : null;
+    if (hit) { ex._rehab = hit; linked++; }
+    else {
+      /* تمرين تأهيلي من غير تفاصيل في القوالب: العلامة بتتحط عشان يفضل
+         في قسم التأهيل وميظهرش كتمرين عادي، لكن من غير تفاصيل مخترعة. */
+      ex._rehab = {};
+      unmatched.push(en || ex.id);
+    }
+  });
+  rehabLinkReport = { linked: linked, unmatched: unmatched };
+  return rehabLinkReport;
+}
+
+function applyUnifiedCautions() {
+  if (!unifiedList || !unifiedList.length) return 0;
+  const map = cautionIndex || buildCautionIndex();
+  let hit = 0;
+  unifiedList.forEach(function (ex) {
+    if ((ex.cautions || []).length) { hit++; return; }
+    let ca = map.get(ex.id);
+    if (!ca) {
+      const ids = ex._aliasIds || [];
+      for (let i = 0; i < ids.length; i++) { ca = map.get(ids[i]); if (ca) break; }
+    }
+    if (!ca) {
+      const en = ex.name && ex.name.en;
+      if (en) ca = map.get('n:' + normaliseName(en));
+    }
+    if (ca && ca.length) { ex.cautions = ca.slice(); hit++; }
+  });
+  return hit;
+}
+
+async function loadUnifiedLibrary() {
+  if (unifiedState !== 'idle') return unifiedState === 'done';
+  unifiedState = 'loading';
+  try {
+    const response = await fetch(UNIFIED_LIBRARY_URL);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const text = await response.text();
+    const m = text.match(/UNIFIED_EXERCISES\s*=\s*(\[[\s\S]*?\]);/);
+    if (!m) throw new Error('shape');
+    const arr = JSON.parse(m[1]);
+    if (!Array.isArray(arr) || !arr.length) throw new Error('empty');
+    const mapped = arr.map(unifiedToLib).filter(Boolean);
+    if (!mapped.length) throw new Error('map');
+    unifiedList = mapped;
+    unifiedById = buildUnifiedIdMap(mapped);
+    linkUnifiedRehab();
+    if (cautionIndex) applyUnifiedCautions();
+    libraryData = unifiedList;
+    unifiedState = 'done';
+    if (!libraryScreen.classList.contains('hidden')) {
+      rebuildLibraryFilters();
+      renderLibrary();
+    }
+    return true;
+  } catch (error) {
+    /* فشل التحميل أو الشكل: بنرجع للمكتبة القديمة زي ما هي،
+       ومحاولة تانية واحدة بعد ٣ ثواني — شبكة الموبايل بتقطع وترجع. */
+    unifiedState = 'failed';
+    if (!unifiedRetried) {
+      unifiedRetried = true;
+      setTimeout(function () {
+        unifiedState = 'idle';
+        if (!libraryScreen.classList.contains('hidden')) {
+          loadUnifiedLibrary().then(function (ok) {
+            if (ok) { rebuildLibraryFilters(); renderLibrary(); }
+          });
+        }
+      }, 3000);
+    }
+    return false;
+  }
+}
+
 async function ensureRemoteLibrary() {
   if (remoteLibraryState !== 'idle') return;
   remoteLibraryState = 'loading';
@@ -12330,6 +13066,19 @@ function loadLibrary() {
   ensureLibraryImagesLoaded().then(function () {
     if (!libraryScreen.classList.contains('hidden')) renderLibrary();
   });
+  /* الكتالوج الموحّد الأول. لو نجح، مش بنحمّل الفهرس القديم ولا free-exercise-db،
+     لأن الاتنين كانوا بيضيفوا نسخ مكررة أجنبية فوق المكتبة العربية. */
+  loadUnifiedLibrary().then(function (ok) {
+    if (ok) {
+      /* تحذيرات الإصابات بتيجي من ملف الفهرس مباشرة — مش بنحمّل المكتبة
+         القديمة كلها ولا بنستدعي ensureExtraLibrary. */
+      loadCautionIndex().then(function () {
+        applyUnifiedCautions();
+        if (!libraryScreen.classList.contains('hidden')) { rebuildLibraryFilters(); renderLibrary(); }
+      });
+      if (!libraryScreen.classList.contains('hidden')) { rebuildLibraryFilters(); renderLibrary(); }
+      return;
+    }
   // الفهرس الموسّع (+٧٠٠ تمرين بالعربي ورسومهم) — أول ما يوصل نعيد الرسم
   ensureExtraLibrary().then(function () {
     if (!libraryScreen.classList.contains('hidden')) {
@@ -12339,6 +13088,7 @@ function loadLibrary() {
   });
   // وبعدين نضم المكتبة الكبيرة بصورها فوقها
   ensureRemoteLibrary();
+  });
 }
 
 function rebuildLibraryFilters() {
@@ -12644,6 +13394,7 @@ const LIB_PAGE = 60;
 let libShown = LIB_PAGE;
 
 function resetLibPage() { libShown = LIB_PAGE; }
+window.__adamLibRender = function () { resetLibPage(); renderLibrary(); };
 
 function renderLibrary() {
   if (!libraryData) return;
@@ -12658,10 +13409,19 @@ function renderLibrary() {
   const avoid = libSafeOnly ? clientCautionKeys() : [];
 
   const scored = [];
+  /* خريطة العضلات (adam-musclemap.js): لو فيه عضلة مختارة بنعرض تمارينها بس، الأساسية الأول */
+  const MMX = window.__adamMM;
+  const mmSel = MMX && MMX.sel ? MMX.sel() : '';
+  const mmRank = {};
   libraryData.forEach(function (exercise, index) {
     prepLibEntry(exercise);
-    if (category && exercise._g !== category) return;
-    if (libActiveSub && exercise._s !== libActiveSub) return;
+    if (!mmSel && category && exercise._g !== category) return;
+    if (!mmSel && libActiveSub && exercise._s !== libActiveSub) return;
+    if (mmSel) {
+      const r = MMX.rank(exercise.id);
+      if (r < 0) return;
+      mmRank[exercise.id] = r;
+    }
     if (muscle && (exercise.primaryMuscles || []).indexOf(muscle) === -1) return;
     if (equip && exercise.equipment !== equip) return;
     if (level && String(exercise.level || '') !== level) return;
@@ -12682,7 +13442,8 @@ function renderLibrary() {
     }
     scored.push({ ex: exercise, score: score, index: index });
   });
-  if (tokens.length) scored.sort(function (a, b) { return (b.score - a.score) || (a.index - b.index); });
+  if (mmSel) scored.sort(function (a, b) { return (mmRank[a.ex.id] - mmRank[b.ex.id]) || (b.score - a.score) || (a.index - b.index); });
+  else if (tokens.length) scored.sort(function (a, b) { return (b.score - a.score) || (a.index - b.index); });
   const matches = scored.map(function (row) { return row.ex; });
 
   libGrid.innerHTML = '';
@@ -12692,6 +13453,7 @@ function renderLibrary() {
     const card = document.createElement('div');
     card.className = 'ex-card';
     card.setAttribute('data-id', exercise.id);
+    if (mmSel && mmRank[exercise.id] === 1) { card.classList.add('mm-sec'); card.setAttribute('data-mm', MMX.label()); }
 
     const libImageKey = 'exercise_' + exercise.id;
     const libPhoto = libraryImageFor(libImageKey);
@@ -12980,9 +13742,41 @@ function fillMyLibSelects() {
   if (keepEquip) myEquip.value = keepEquip;
 }
 
+/* كاش المكتبة: تمارين المكتبة وصورها كولكشنز كبيرة، وكانت بتتقرا كاملة كل مرة.
+   بنخزنها على الجهاز ٢٤ ساعة، وبنمسح الكاش مع أي كتابة عشان المدرب ميشوفش
+   نسخة قديمة على جهازه. لو التخزين ممنوع أو اتملى، بنكمل من غير كاش. */
+var LIB_CACHE_TTL = 24 * 3600 * 1000;
+function libCacheKey(key) { return 'adam_lib_' + key; }
+function libCacheGet(key) {
+  try {
+    var raw = localStorage.getItem(libCacheKey(key));
+    if (!raw) return null;
+    var box = JSON.parse(raw);
+    if (!box || !box.t || (Date.now() - box.t) > LIB_CACHE_TTL) return null;
+    return box.v;
+  } catch (e) { return null; }
+}
+function libCacheSet(key, value) {
+  try {
+    var raw = JSON.stringify({ t: Date.now(), v: value });
+    if (raw.length > 3500000) return;   /* localStorage حوالي ٥ ميجا للموقع كله */
+    localStorage.setItem(libCacheKey(key), raw);
+  } catch (e) { /* ممتلئ أو ممنوع */ }
+}
+function libCacheDrop(key) {
+  try { localStorage.removeItem(libCacheKey(key)); } catch (e) { /* تجاهل */ }
+}
+
 async function loadMyLib() {
   myLibList.innerHTML = '';
   myLibMessage.textContent = t('loading');
+  const cachedLib = libCacheGet('myExercises');
+  if (cachedLib) {
+    myLibData = cachedLib;
+    myLibMessage.textContent = '';
+    renderMyLib();
+    return;
+  }
   try {
     const snapshot = await getDocs(collection(db, 'myExercises'));
     myLibData = snapshot.docs.map(function (item) {
@@ -12990,6 +13784,7 @@ async function loadMyLib() {
       data.id = item.id;
       return data;
     });
+    libCacheSet('myExercises', myLibData);
     myLibMessage.textContent = '';
     renderMyLib();
   } catch (error) {
@@ -13004,6 +13799,7 @@ function renderMyLib() {
     const empty = document.createElement('p');
     empty.className = 'empty';
     empty.textContent = t('mylib_empty');
+    adamEmptyArt(empty, 'mylib');
     myLibList.appendChild(empty);
     return;
   }
@@ -13062,6 +13858,7 @@ function renderMyLib() {
       if (!confirm(t('confirm_delete'))) return;
       try {
         await deleteDoc(doc(db, 'myExercises', exercise.id));
+        libCacheDrop('myExercises');
         await loadMyLib();
       } catch (error) {
         myLibMessage.textContent = problemText(error);
@@ -13123,6 +13920,7 @@ document.getElementById('my-add-btn').addEventListener('click', async function (
     myOrigin.value = '';
     myInsertion.value = '';
     clearPickedImage();
+    libCacheDrop('myExercises');
     await loadMyLib();
     setStatusMessage(myLibMessage, t('mylib_saved'), 'success');
   } catch (error) {
@@ -13200,6 +13998,7 @@ const finishButton = document.getElementById('finish');
 const resetButton = document.getElementById('reset');
 
 function setClientMode(mode) {
+  if (mode !== clientMode && typeof window.ADAM_ANALYSIS?.close === 'function') window.ADAM_ANALYSIS.close({ soft: true });
   clientMode = mode;
   clientHomePanel.classList.toggle('hidden', mode !== 'home');
   clientTraining.classList.toggle('hidden', mode !== 'training');
@@ -13225,6 +14024,7 @@ function setClientMode(mode) {
   ensureOwnLinks();
   paintAppbar();
   if (!clientScreen.classList.contains('hidden')) navRecord(clientScreen, mode);
+  fxMiniSync();
   window.scrollTo(0, 0);
 }
 
@@ -13441,21 +14241,22 @@ function enterCoachPreview(email) {
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'coach-preview-bar';
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;align-items:center;gap:10px;background:#7c3aed;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+    bar.className = 'preview-bar coach-preview-bar';
     const note = document.createElement('span');
-    note.className = 'cpv-note';
+    note.className = 'cpv-note dock-detail';
     bar.appendChild(note);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cpv-exit';
-    btn.style.cssText = 'width:auto;margin:0;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-size:12px;cursor:pointer';
     btn.addEventListener('click', exitCoachPreview);
     bar.appendChild(btn);
-    document.body.appendChild(bar);
+    document.getElementById('site-mode-status').appendChild(bar);
   }
   bar.querySelector('.cpv-note').textContent = t('cpv_note');
   bar.querySelector('.cpv-exit').textContent = t('cpv_exit');
   bar.style.display = 'flex';
+  window.ADAM_DOCK?.register(bar, 'coach-preview');
+  window.ADAM_DOCK?.refresh();
   showScreen(clientsScreen);
   loadClients();
 }
@@ -13483,7 +14284,7 @@ window.__adamFb = {
     await setDoc(doc(db, 'providers', String(email).toLowerCase()), payload, { merge: true });
   },
   listCoaches: async function () {
-    const snap = await getDocs(collection(db, 'providers'));
+    const snap = await getDocsCached('providers');
     const out = [];
     snap.docs.forEach(function (d) {
       const v = d.data() || {};
@@ -13510,6 +14311,143 @@ function brandCall(fn) {
 /* صور الأيقونات الجديدة (icons/*.webp) للمربعات والكروت بس. الأيقونات الصغيرة
    جوه الزراير والشريط السفلي بتفضل مرسومة عشان بتاخد لون الحالة */
 const UI_ICON_PHOTO = {home:'home-nav',training:'training-nav',nutrition:'nutrition-nav',rehab:'rehab-nav',store:'store-nav',profile:'profile-nav',consult:'consult-nav',activity:'activity-nav',classes:'clients',chat:'chat',injury:'injury',team:'team',medlib:'medical-library',card:'payment-card',calc:'calculator',progress:'progress',water:'water',clients:'clients',shield:'shield-safety',gear:'settings-gear',mail:'mail',chart:'chart',price:'price-tag',box:'package-orders',star:'star',lock:'lock',instagram:'instagram',facebook:'facebook',tiktok:'tiktok',whatsapp:'whatsapp',youtube:'youtube',google:'google',search:'search',friend:'clients',sparkle:'sparkle-advisor',sleep_solid:'sleep-solid-night',sleep_broken:'sleep-broken',sleep_short:'sleep-short',sleep_shifts:'sleep-shifts',drop:'water',glucose:'glucose',pulse:'pulse',heart:'heart',lungs:'lungs',ovary:'ovary',thyroid:'thyroid',kidney:'kidney',liver:'liver',spine:'spine',joint:'joint',bone:'bone',stomach:'stomach',toe:'toe',bolt:'energy-bolt',pregnant:'pregnant',baby:'baby',seedling:'seedling-growth',star:'star',moon:'sleep-solid-night',warning:'warning',pill:'pill-supplements',check:'check',trash:'delete',save:'save',gift:'gift',graduate:'graduate-education',refresh:'sleep-shifts',down:'arrow-down',sunrise:'sunrise',plate:'plate',cup:'cup',flame:'flame',run:'run',yoga:'yoga',meat:'meat-protein',bowl:'bowl',milk:'milk',apple:'nutrition-nav',salad:'salad',nut:'nut',target:'target',trophy:'trophy',phone:'phone',close:'remove-image',ban:'ban-not-allowed',doctor_kit:'doctor-kit',brain:'brain'};
+function piImg(name, cls) {
+  const img = document.createElement('img');
+  img.className = (cls || 'ui-icon') + ' pi-img';
+  img.src = (window.__PI_BASE || '') + 'icons-t/' + name + '.webp';
+  img.alt = ''; img.decoding = 'async';
+  img.setAttribute('aria-hidden', 'true');
+  return img;
+}
+function piTag(name, cls) {
+  return '<img class="' + (cls || 'ui-icon') + ' pi-img" src="' + (window.__PI_BASE || '') + 'icons-t/' + name + '.webp" alt="" aria-hidden="true" decoding="async">';
+}
+
+/* ============================================================
+   صور آدم في الـonboarding — كل مربع صورة آدم مش أيقونة رمزية
+   الملفات في adam-onb/ ومحدش بيلمس icons-t/ (المكتبة الطبية بتستخدمها)
+   ============================================================ */
+const ONB_ART = {
+  cond: {
+    diabetes_t1: 'cond-diabetes_t1', diabetes_t2: 'cond-diabetes_t2', hypertension: 'cond-hypertension',
+    heart: 'cond-heart', asthma: 'cond-asthma', thyroid: 'cond-thyroid', anemia: 'cond-anemia',
+    kidney: 'cond-kidney', liver: 'cond-liver', disc: 'cond-disc', arthritis: 'cond-arthritis',
+    osteoporosis: 'cond-osteoporosis', ibs: 'cond-ibs', gout: 'cond-gout', epilepsy: 'cond-epilepsy',
+    chest_pain: 'cond-chest_pain', faint_dizzy: 'cond-faint_dizzy', supervised: 'cond-supervised',
+    obesity: 'cond-obesity', eating: 'cond-eating', postpartum: 'cond-postpartum', pcos: 'cond-pcos'
+  },
+  act: {
+    sedentary: 'act-sedentary', light: 'act-light', moderate: 'act-moderate',
+    active: 'act-active', very_active: 'act-very_active'
+  },
+  sleep: { solid: 'sleep-solid', broken: 'sleep-broken', short: 'sleep-short', shifts: 'sleep-shifts' },
+  /* عدد ساعات النوم: من أقل من ٥ لآخر من ٩ */
+  sleepHours: {
+    lt5: 'hours-lt5', '5_6': 'hours-5_6', '6_7': 'hours-6_7',
+    '7_8': 'hours-7_8', '8_9': 'hours-8_9', gt9: 'hours-gt9'
+  },
+  /* على كام مرة بيتقطع النوم */
+  sleepBlocks: { '1': 'blocks-1', '2': 'blocks-2', '3plus': 'blocks-3plus' },
+  work: { desk: 'work-desk', physical: 'work-physical', shift: 'work-shift', student: 'work-student', other: 'work-other' },
+  body: { ecto: 'body-ecto', meso: 'body-meso', endo: 'body-endo' },
+  /* أطباق فيها أكل حقيقي — من فوق على ترابيزة غامقة */
+  meals: { '1': 'meal-1', '2': 'meal-2', '3': 'meal-3', '4': 'meal-4', '5': 'meal-5', '6': 'meal-6' },
+  /* مكان التمرين */
+  place: { gym: 'place-gym', home: 'place-home', outdoor: 'place-outdoor', multi: 'place-multi' },
+  /* مستوى الخبرة */
+  level: { beginner: 'level-beginner', intermediate: 'level-intermediate', advanced: 'level-advanced' },
+  /* طريقة التواصل */
+  contact: { whatsapp: 'contact-whatsapp', call: 'contact-call', app: 'contact-app' },
+  /* صور صغيرة جنب حقول مش اختيارات */
+  field: { mealtime: 'mealtime', foodLike: 'food-like', foodDislike: 'food-dislike' }
+};
+
+/* صورة آدم الصغيرة جنب حقل مش اختيارات (مواعيد الأكل، الأطعمة) */
+function mountFieldArt() {
+  document.querySelectorAll('[data-onb-field]').forEach(function (slot) {
+    if (slot.dataset.onbDone === '1') return;
+    var key = slot.getAttribute('data-onb-field');
+    var name = ONB_ART.field && ONB_ART.field[key];
+    if (!name) return;
+    slot.dataset.onbDone = '1';
+    var img = new Image();
+    img.className = 'field-art';
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onload = function () { slot.classList.add('has-art'); };
+    img.onerror = function () { slot.remove(); };
+    img.src = onbArtUrl(name);
+    slot.appendChild(img);
+  });
+}
+
+function onbArtUrl(name) {
+  return (window.__PI_BASE || '') + 'adam-onb/' + name + '.webp';
+}
+
+function onbTag(name) {
+  return '<img class="onb-art" src="' + onbArtUrl(name) + '" alt="" aria-hidden="true" loading="lazy" decoding="async">';
+}
+
+/* أعمدة الصف: أكتر عمود بيخلّي آخر صف أكبر — عشان مفيش مربع لوحده في الآخر */
+/* بنقيس عرض الحاوية نفسها مش الشاشة، عشان الشكل يفضل صح جوه أي عمود أو كارت */
+function onbMaxCols(width) {
+  const w = width || 360;
+  if (w < 430) return 4;
+  if (w < 640) return 5;
+  if (w < 900) return 6;
+  return 8;
+}
+
+function onbCols(n, width) {
+  if (!n || n < 2) return 1;
+  const maxc = Math.min(onbMaxCols(width), n);
+  let best = 1;
+  let bestScore = -1;
+  for (let c = 2; c <= maxc; c++) {
+    const last = n % c === 0 ? c : n % c;
+    if (last > bestScore) { bestScore = last; best = c; }
+  }
+  return best;
+}
+
+/* بيحوّل أي حاوية لمربعات متساوية متوسّطة */
+function applyOnbGrid(el, n) {
+  if (!el) return;
+  el.classList.add('onb-grid');
+  const width = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 360;
+  el.style.setProperty('--onb-cols', String(onbCols(n, width)));
+}
+
+/* الشبكة بتتحسب كل رندر، ودي بتعيد الحساب لو الشاشة اتلفّت */
+let onbResizeTimer = 0;
+window.addEventListener('resize', function () {
+  clearTimeout(onbResizeTimer);
+  onbResizeTimer = setTimeout(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.onb-grid'), function (el) {
+      applyOnbGrid(el, el.children.length);
+    });
+  }, 150);
+});
+
+/* شعارات البراند الأصلية — من adam-icons.js بدل أيقونات icons-t */
+function brandIconEl(key) {
+  const glyph = (window.ADAM_ICONS || {})[key];
+  if (!glyph) return iconSvg(SOURCE_ICONS[key] || 'sparkle', 'ui-icon');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.7');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'onb-brand');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = glyph;
+  return svg;
+}
 /* رسومات شخصية ADAM (adam-icons/*.webp) لمربعات وكروت الرئيسية، ولها الأولوية على icons/ */
 const UI_ADAM_CHAR = {profile:'profile',store:'store',consult:'consult',chat:'chat',activity:'activity',classes:'classes',progress:'progress',team:'team',clients:'team',injury:'injury',medlib:'medlib',calc:'calc',card:'card',training:'training',nutrition:'food',water:'water',rehab:'physio',gear:'gear',chart:'chart',trophy:'trophy',target:'target',run:'run',joint:'joint',pulse:'pulse',salad:'salad',bowl:'bowl'};
 function iconSvg(key, cls) {
@@ -13521,6 +14459,8 @@ function iconSvg(key, cls) {
     img.setAttribute('aria-hidden', 'true');
     return img;
   }
+  /* أيقونات أحمد المصممة (icons-t/ = نفس صور icons/ بخلفية شفافة) مكان الأيقونات الخطية في كل التطبيق */
+  if (UI_ICON_PHOTO[key] || key === 'physio') return piImg(UI_ICON_PHOTO[key] || 'tab-physio', cls || 'ui-icon');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
@@ -13541,16 +14481,29 @@ const APPBAR_ITEMS = [
   { mode: 'training',  icon: 'training',  labelKey: 'tab_training' },
   { mode: 'nutrition', icon: 'nutrition', labelKey: 'tab_nutrition' },
   { mode: 'rehab',     icon: 'rehab',     labelKey: 'tab_rehab' },
-  { mode: 'physio',    icon: 'physio',    labelKey: 'tab_physio' }
+  { mode: 'physio',    icon: 'physio',    labelKey: 'tab_physio' },
+  /* «تقدّمي» من تصميم v6: بيفتح شاشة المتابعة الموجودة (قياسات وصور وتقارير) */
+  { mode: 'progress',  icon: 'progress',  labelKey: 'nav_progress_tab' }
 ];
 
 function goClientMode(mode) {
+  const fromProgress = !progressScreen.classList.contains('hidden') && progressReturnScreen === clientScreen;
+  if (fromProgress && mode === 'progress') return;
   // بنعدّي على زراير الشريط القديم عشان كل التحميل المربوط بيها
   // يشتغل زي ما هو — مفيش منطق مكرر
-  if (mode === 'home') { setClientMode('home'); return; }
-  if (mode === 'physio') { setClientMode('physio'); showClientPhysio(); return; }
-  const btn = { training: ctabTraining, nutrition: ctabNutrition, rehab: ctabRehab }[mode];
-  if (btn) btn.click();
+  if (mode === 'home') setClientMode('home');
+  else if (mode === 'physio') { setClientMode('physio'); showClientPhysio(); }
+  else if (mode === 'progress') { const pb = document.getElementById('open-progress-btn'); if (pb) pb.click(); }
+  else {
+    const btn = { training: ctabTraining, nutrition: ctabNutrition, rehab: ctabRehab }[mode];
+    if (btn) btn.click();
+  }
+  // بدّل القسم وهو مخفي، وبعدين افتحه عشان زر الرجوع يتسجل للقسم المختار مرة واحدة.
+  if (fromProgress) showScreen(clientScreen);
+  /* تاب من الشريط لازم يرجّعك لشاشة العميل. من الشات أو الإشعارات الشاشة دي
+     بتكون مخفية، وsetClientMode مش بتعرضها — فالضغط على «الرئيسية» كان بيسيب
+     الصفحة فاضية (كل الشاشات hidden) لحد ما تعمل reload. */
+  if (mode !== 'progress' && clientScreen.classList.contains('hidden')) showScreen(clientScreen);
 }
 
 function renderAppbar() {
@@ -13560,6 +14513,7 @@ function renderAppbar() {
     // التأهيل والتغذية بيظهروا بس لو العميل عنده برنامج منهم
     const source = { nutrition: ctabNutrition, rehab: ctabRehab, physio: document.getElementById('ctab-physio') }[item.mode];
     if (source && source.classList.contains('hidden')) return;
+    if (item.mode === 'progress') { const pb = document.getElementById('open-progress-btn'); if (!pb || pb.classList.contains('nav-off')) return; }
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'appbar-btn';
@@ -13575,10 +14529,135 @@ function renderAppbar() {
   paintAppbar();
 }
 
-function paintAppbar() {
+function paintAppbar(mode) {
   if (!clientAppbar) return;
   clientAppbar.querySelectorAll('.appbar-btn').forEach(function (btn) {
-    btn.classList.toggle('on', btn.getAttribute('data-mode') === clientMode);
+    const activeMode = mode || (document.body.classList.contains('on-progress') ? 'progress' : clientMode);
+    const selected = btn.getAttribute('data-mode') === activeMode;
+    btn.classList.toggle('on', selected);
+    if (selected) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+  });
+}
+
+/* ============================================================
+   الشريط السفلي في كل الشاشات — لكل دور
+   ------------------------------------------------------------
+   قبل كده showScreen() كانت تخفي #client-appbar على أي شاشة غير
+   شاشة العميل الرئيسية (ومتابعته هو). آدم طلب إن الشريط يفضل موجود
+   في كل الشاشات ولكل دور، فبقى فيه شريط لكل دور: عميل، مدرب/متخصص،
+   إدارة، وشركة. الشاشات اللي قبل الدخول (دخول/تسجيل/استبيان…) لسه
+   من غير شريط لأن مفيش دور بعد.
+   ============================================================ */
+
+const PROVIDER_APPBAR_ITEMS = [
+  { key: 'clients', icon: 'clients', labelKey: 'tile_clients', screenId: 'clients-screen',
+    go: function () { showScreen(clientsScreen); loadClients(); } },
+  { key: 'classes', icon: 'classes', labelKey: 'classes_title', screenId: 'classes-screen',
+    go: function () { showScreen(classesScreen); fillSportSelect(clSport, true); resetClassForm(); loadClasses(); } },
+  { key: 'library', icon: 'medlib', labelKey: 'library_title', screenId: 'library-screen',
+    go: function () { showScreen(libraryScreen); loadLibrary(); } },
+  { key: 'chat', icon: 'chat', labelKey: 'nav_chat', screenId: 'chat-inbox-screen',
+    go: function () { openChatInbox(); } }
+];
+
+const ADMIN_APPBAR_ITEMS = PROVIDER_APPBAR_ITEMS.concat([
+  { key: 'admin', icon: 'gear', labelKey: 'admin_panel_title', screenId: 'admin-panel-screen',
+    go: function () { showScreen(adminPanelScreen); renderAdminTabs(); } }
+]);
+
+const COMPANY_APPBAR_ITEMS = [
+  { key: 'panel', icon: 'store', label: 'لوحة الشركة', labelKey: 'store_admin_title', screenId: '',
+    go: function () { if (window.ADAM_COMPANY && window.ADAM_COMPANY.open) window.ADAM_COMPANY.open(); } },
+  { key: 'chat', icon: 'chat', labelKey: 'nav_chat', screenId: 'chat-inbox-screen',
+    go: function () { openChatInbox(); } }
+];
+
+/* الشاشات اللي قبل الدخول — مفيش دور فيها فمفيش شريط.
+   دالة مش ثابت: showScreen بتشتغل قبل ما تعريفات الملف توصل */
+function appbarOffScreens() {
+  return ['welcome-screen', 'login-screen', 'signup-screen', 'account-type-screen', 'onboarding-screen',
+    'team-screen', 'verify-screen', 'load-error-screen', 'account-paused-screen', 'trial-ended-screen',
+    'company-home-screen'];
+}
+
+function appbarRole() {
+  try {
+    if (currentProviderEmail) return isFullAdminAccount() ? 'admin' : 'provider';
+    if (clientEmail) return 'client';
+    /* حساب الشركة: اللوحة مفتوحة (company-store.js هو اللي يعرف) أو شاشة الشركة ظاهرة.
+       .cs-fab كان بيتفحص هنا قبل كده، والزرار العائم نفسه اتشال فبقى الفحص ميت. */
+    if (window.ADAM_COMPANY && typeof window.ADAM_COMPANY.isOpen === 'function' && window.ADAM_COMPANY.isOpen()) return 'company';
+    const csScreen = document.getElementById('company-store-screen');
+    if (csScreen && !csScreen.classList.contains('hidden')) return 'company';
+  } catch (e) { /* قبل ما المتغيرات تتعرّف */ }
+  return '';
+}
+
+function renderRoleAppbar(role) {
+  if (!clientAppbar) return;
+  if (role === 'client') { renderAppbar(); return; }
+  const items = role === 'admin' ? ADMIN_APPBAR_ITEMS : (role === 'company' ? COMPANY_APPBAR_ITEMS : PROVIDER_APPBAR_ITEMS);
+  clientAppbar.innerHTML = '';
+  items.forEach(function (item) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'appbar-btn';
+    btn.setAttribute('data-role-item', item.key);
+    btn.setAttribute('data-screen-id', item.screenId || '');
+    btn.appendChild(iconSvg(item.icon, 'appbar-icon'));
+    const label = document.createElement('span');
+    label.className = 'appbar-label';
+    label.textContent = item.label || t(item.labelKey);
+    btn.appendChild(label);
+    btn.addEventListener('click', function () { item.go(); });
+    clientAppbar.appendChild(btn);
+  });
+}
+
+function paintRoleAppbar(screenId) {
+  if (!clientAppbar) return;
+  clientAppbar.querySelectorAll('.appbar-btn').forEach(function (btn) {
+    const on = !!screenId && btn.getAttribute('data-screen-id') === screenId;
+    btn.classList.toggle('on', on);
+    if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+  });
+}
+
+/* بيتنادى من showScreen بدل سطر الإخفاء القديم */
+function syncAppbar(screen, isOwnProgress) {
+  /* بالـ id مش بالمتغيّر: showScreen بتشتغل قبل ما تعريفات الشريط توصل (نفس سبب باقي الشاشات فوق) */
+  const bar = document.getElementById('client-appbar');
+  if (!bar) return;
+  const id = (screen && screen.id) || '';
+  let role = appbarOffScreens().indexOf(id) === -1 ? appbarRole() : '';
+  /* شاشة العميل الرئيسية عندها شريط عميل مهما كان appbarRole بيرجّع إيه:
+     appbarRole بتقرا clientEmail، وبتتنادى قبل ما بيانات العميل توصل، فكان
+     الشريط بيختفي على شاشة العميل (باج ظهر على اللايف بعد رفعة v116). */
+  if (!role && id === 'client-screen') role = 'client';
+  if (!role) {
+    bar.classList.add('hidden');
+    document.body.classList.remove('has-appbar');
+    document.body.style.setProperty('--appbar-space', '0px');
+    return;
+  }
+  renderRoleAppbar(role);
+  bar.classList.remove('hidden');
+  document.body.classList.add('has-appbar');
+  if (role === 'client') {
+    paintAppbar(isOwnProgress ? 'progress' : clientMode);
+    if (!isOwnProgress && id !== 'client-screen') {
+      bar.querySelectorAll('.appbar-btn').forEach(function (btn) {
+        btn.classList.remove('on');
+        btn.removeAttribute('aria-current');
+      });
+    }
+  } else {
+    paintRoleAppbar(id);
+  }
+  /* مساحة الشريط معروفة للعناصر العائمة (FAB، شريط التمرين المصغّر) عشان مفيش حاجة تغطيه */
+  requestAnimationFrame(function () {
+    const h = bar.getBoundingClientRect().height;
+    if (h) document.body.style.setProperty('--appbar-space', Math.round(h + 12) + 'px');
   });
 }
 
@@ -13763,7 +14842,8 @@ document.getElementById('open-complaints-btn').addEventListener('click', functio
 });
 
 document.getElementById('complaints-back-btn').addEventListener('click', function () {
-  showScreen(clientScreen);
+  /* الرجوع لمكان اللي جاء منه: البروفايل اللي فيه زرار الشكاوى */
+  showScreen(clientProfileScreen);
 });
 
 cmpSendBtn.addEventListener('click', async function () {
@@ -14241,7 +15321,22 @@ function renderClientHome() {
    renderChalRow, renderHomeSummary, renderWeekStreak, renderClientTiles, heatCheck, renderTipCard].forEach(function (fn) {
     try { fn(); } catch (error) { console.warn('home:', fn.name, error); }
   });
+  /* شكل v6 (adam-home-look.js): التحية والصورة، مربعات الصور، رسمة آدم في الفراغ */
+  try { if (window.adamHomeLook) window.adamHomeLook(); } catch (error) { console.warn('home-look:', error); }
 }
+
+/* اللي يحتاجه adam-home-look.js من التطبيق — قراية بس، وكل فتح بيعدّي على نفس دوال التطبيق */
+window.__adamHomeApi = {
+  ctx: function () {
+    const rec = clientRecord || {};
+    return { name: clientName || rec.name || '', photo: rec.photo || '', female: rec.gender === 'female' || rec.gender === 'f', lang: lang, t: t };
+  },
+  mode: function (mode) {
+    if (mode === 'rehab' || mode === 'nutrition' || mode === 'training' || mode === 'physio') { goClientMode(mode); return; }
+    setClientMode(mode); runModeLoader(mode);
+  },
+  build: function () { openBuildWorkout(); }
+};
 
 
 /* ============================================================
@@ -14397,12 +15492,33 @@ function sqSessHead(it, prev) {
   return h;
 }
 
+/* alias صريح للـ١١ id الميت اللي في القوالب (٦١ إشارة) — id قديم → id موجود
+   في الكتالوج الموحّد، متأكد بالاسم الإنجليزي لكل واحد. */
+const TEMPLATE_LIB_ALIAS = {
+  ad_a_skip: 'dr_trk_a_skip',
+  ad_b_skip: 'dr_trk_b_skip',
+  ad_strides: 'dr_trk_stride',
+  ad_butt_kicks: 'dr_trk_butt_kicks',
+  ad_hill_sprint: 'dr_trk_hill_sprint',
+  ad_wicket_run: 'dr_trk_wicket_run',
+  dr_burpee: 'ex_burpees',
+  dr_shuttle_run: 'ex_shuttle_run',
+  dr_box_jump: 'ex_box_jump',
+  dr_kb_swing: 'ex_kettlebell_swing',
+  dr_battle_ropes: 'ex_battle_ropes'
+};
+
 function sqTemplateItems(tpl) {
   const out = [];
   if (!tpl) return out;
   SECTION_KEYS.forEach(function (sec) {
     (tpl.sections[sec] || []).forEach(function (src) {
-      const entry = src.libId ? libraryEntryById(src.libId) : matchLibraryExercise(src.en || src.name);
+      /* libId لو موجود: بنحلّه بالـid، ولو مش موجود بنجرّبه على alias صريح.
+         مفيش مطابقة بالاسم التقريبي لحاجة ليها libId — عشان مانجيبش تمرين غلط.
+         القوالب اللي مالهاش libId أصلاً (sports.js) بتفضل على مطابقة الاسم. */
+      const entry = src.libId
+        ? (libraryEntryById(src.libId) || libraryEntryById(TEMPLATE_LIB_ALIAS[src.libId] || '') || null)
+        : matchLibraryExercise(src.en || src.name);
       if (entry) prepLibEntry(entry);
       out.push({
         sec: sec,
@@ -16983,7 +18099,7 @@ function renderSquadStaff(pane) {
     if (!addBox.open || pick.childNodes.length) return;
     const have = sqLeadAndStaff(sq);
     try {
-      const snap = await getDocs(collection(db, 'providers'));
+      const snap = await getDocsCached('providers');
       snap.docs.map(function (d) { return Object.assign({ email: d.id.toLowerCase() }, d.data()); })
         .filter(function (p) { return have.indexOf(p.email) === -1 && p.status !== 'blocked'; })
         .sort(function (a, b) { return String(a.name || a.email).localeCompare(String(b.name || b.email), lang); })
@@ -17542,28 +18658,26 @@ function touchClientActivity(email) {
    بنحدّث "آخر دخول" */
 function paintPreviewBar() {
   let bar = document.getElementById('preview-bar');
-  /* مساحة زيادة تحت عشان الشريط مايغطّيش آخر حاجة في الصفحة */
-  document.body.classList.toggle('has-preview-bar', !!previewMode);
   if (!previewMode) { if (bar) bar.style.display = 'none'; return; }
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'preview-bar';
     bar.className = 'preview-bar';
-    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:9999;display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(20,20,24,.94);color:#fff;font-size:12px;white-space:nowrap';
     const note = document.createElement('span');
-    note.className = 'preview-note';
+    note.className = 'preview-note dock-detail';
     bar.appendChild(note);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'preview-exit';
-    btn.style.cssText = 'width:auto;margin:0;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font-size:12px';
     btn.addEventListener('click', function () { showScreen(clientsScreen); });
     bar.appendChild(btn);
-    document.body.appendChild(bar);
+    document.getElementById('site-mode-status').appendChild(bar);
   }
   bar.querySelector('.preview-note').textContent = t(personalMode ? 'personal_note' : 'preview_note');
   bar.querySelector('.preview-exit').textContent = t(personalMode ? 'personal_exit' : 'preview_exit');
   bar.style.display = 'flex';
+  window.ADAM_DOCK?.register(bar, 'client-preview');
+  window.ADAM_DOCK?.refresh();
 }
 
 function demoExercise(libId, ar, en, sets, reps, rest) {
@@ -18281,13 +19395,15 @@ function setsDoneFor(store, key, total) {
 function renderBeads(box, total, doneCount, onChange, big) {
   box.innerHTML = '';
   box.classList.toggle('beads-lg', !!big);
+  const water = box.id === 'water-beads';
   for (let i = 0; i < total; i++) {
     const bead = document.createElement('button');
     bead.type = 'button';
     bead.className = 'bead';
     if (i < doneCount) bead.classList.add('on');
-    if (i === doneCount) bead.classList.add('next');
-    bead.setAttribute('aria-label', String(i + 1));
+    if (!water && i === doneCount) bead.classList.add('next');
+    bead.setAttribute('aria-label', fill(water ? 'water_cup_number' : 'set_number', { n: i + 1 }));
+    bead.setAttribute('aria-pressed', String(i < doneCount));
     const inner = document.createElement('span');
     inner.textContent = i + 1;
     bead.appendChild(inner);
@@ -18301,9 +19417,9 @@ function renderBeads(box, total, doneCount, onChange, big) {
 
 /* إحصائيات الجلسة: عدد التمارين، المجموعات، الوقت المتوقع */
 const SESS_STAT_ICONS = {
-  ex:   '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="3" height="6" rx="1"></rect><rect x="19" y="9" width="3" height="6" rx="1"></rect><line x1="5" y1="12" x2="19" y2="12"></line><rect x="6" y="7" width="2.5" height="10" rx="1"></rect><rect x="15.5" y="7" width="2.5" height="10" rx="1"></rect></svg>',
-  sets: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="17" x2="14" y2="17"></line></svg>',
-  time: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>'
+  ex:   piTag('training-nav'),
+  sets: piTag('sets-session-stats'),
+  time: piTag('activity-nav')
 };
 
 function renderSessStats(day) {
@@ -18319,7 +19435,7 @@ function renderSessStats(day) {
   const items = [
     { icon: SESS_STAT_ICONS.ex,   value: total,           label: t('sess_stat_ex') },
     { icon: SESS_STAT_ICONS.sets, value: daySetCount(day), label: t('sess_stat_sets') },
-    { icon: SESS_STAT_ICONS.time, value: '~' + minutes,   label: t('sess_stat_min') }
+    { icon: SESS_STAT_ICONS.time, value: '≈' + minutes,   label: t('sess_stat_min') }
   ];
 
   items.forEach(function (item) {
@@ -18333,6 +19449,7 @@ function renderSessStats(day) {
     pill.appendChild(icon);
 
     const value = document.createElement('strong');
+    value.dir = 'ltr';
     value.textContent = item.value;
     pill.appendChild(value);
 
@@ -18569,11 +19686,16 @@ const BW_TOOLS = [
   ['rower', 'جهاز تجديف', 'Rowing machine', 'rower'],
   ['skierg', 'جهاز سكي إرج', 'SkiErg', 'skierg'],
   ['treadmill', 'سير كهربائي', 'Treadmill', 'treadmill'],
-  ['balance-board', 'لوح اتزان', 'Balance board', 'balance board']
+  ['balance-board', 'لوح اتزان', 'Balance board', 'balance board'],
+  ['assault-bike', 'دراجة هوائية', 'Air bike', 'assault bike'],
+  ['wall-ball', 'كرة حائط', 'Wall ball', 'wall ball']
 ].map(function (x) { return { id: x[0], ar: x[1], en: x[2], eq: x[3] }; });
 
 const BW_POOL_CATS = ['strength', 'core', 'athletic', 'plyometrics', 'conditioning', 'functional'];
 const bw = { step: 'muscle', sex: 'm', muscles: [], sport: '', tools: ['body-only'], seed: 0, plan: null, target: -1, msg: '' };
+/* التمارين اللي اتعرّضت في الخطة الحالية — «اقترح تمارين أخرى» بيستبعدها،
+   فالبذرة الجديدة بتغيّر القايمة فعلًا بدل ما ترجّع نفس التمارين. */
+let bwExclude = null;
 
 function bwName(x) { return lang === 'en' ? x.en : x.ar; }
 
@@ -18614,7 +19736,15 @@ function bwScore(ex, sportTag, salt) {
   /* صور ADAM المتحركة أولًا (نفس شخصية ADAM)، والرسمة البسيطة آخر اختيار */
   if (EXERCISE_WEBP[ex.id]) score += 4;
   else if (libMediaUrl(ex) || (ex.images && ex.images.length)) score += 0.5;
-  return score + bwHash(ex.id + '|' + salt) * 2.5;
+  return score + bwHash(ex.id + '|' + salt) * 6;
+}
+
+/* نفس bwScore، بس اللي اتعرّض في الخطة السابقة بيروح لآخر الترتيب بدل ما يتشال خالص.
+   كده «اقترح تمارين أخرى» بيجيب حاجات جديدة فعلًا، ومن غير ما يرجّع برنامج ناقص
+   لما العضلة دي مفيهاش غير تمرينين أو تلاتة أصلًا. */
+function bwPick(ex, sportTag, salt) {
+  const s = bwScore(ex, sportTag, salt);
+  return (bwExclude && bwExclude.has(ex.id)) ? s - 1000 : s;
 }
 
 function bwPlan() {
@@ -18636,17 +19766,17 @@ function bwPlan() {
     const hits = pool.filter(function (ex) {
       if (used[ex.id]) return false;
       return (ex.primaryMuscles || []).some(function (pm) { return m.lib.indexOf(pm) !== -1; });
-    }).sort(function (a, b) { return bwScore(b, sportTag, salt) - bwScore(a, sportTag, salt); });
+    }).sort(function (a, b) { return bwPick(b, sportTag, salt) - bwPick(a, sportTag, salt); });
     hits.slice(0, perMuscle).forEach(function (ex) { used[ex.id] = true; main.push(ex); });
   });
   /* تمرين رياضي واحد بيخدم الرياضة المختارة */
   if (sportTag && main.length) {
     const extra = all.filter(function (ex) {
       return !used[ex.id] && ['athletic', 'plyometrics', 'speed', 'conditioning'].indexOf(ex.category) !== -1 && (ex.tags || []).indexOf(sportTag) !== -1;
-    }).sort(function (a, b) { return bwScore(b, sportTag, salt) - bwScore(a, sportTag, salt); })[0];
+    }).sort(function (a, b) { return bwPick(b, sportTag, salt) - bwPick(a, sportTag, salt); })[0];
     if (extra) { used[extra.id] = true; main.push(extra); }
   }
-  const mainList = main.slice(0, 8);
+  const mainList = main.slice(0, 12);
   const warm = all.filter(function (ex) {
     if (used[ex.id] || ex.category !== 'warmup') return false;
     const pm = ex.primaryMuscles || [];
@@ -18655,7 +19785,9 @@ function bwPlan() {
       return m && pm.some(function (p) { return m.lib.indexOf(p) !== -1; });
     });
     return hitsMuscle || (sportTag && (ex.tags || []).indexOf(sportTag) !== -1);
-  }).sort(function (a, b) { return bwScore(b, sportTag, salt) - bwScore(a, sportTag, salt); }).slice(0, mainList.length ? 2 : 0);
+  }).sort(function (a, b) { return bwPick(b, sportTag, salt) - bwPick(a, sportTag, salt); }).slice(0, mainList.length ? 2 : 0);
+  /* اللي اتعرض دلوقتي بيتسجّل، عشان «اقترح تمارين أخرى» يستبعده في المرة الجاية */
+  bwExclude = new Set(mainList.concat(warm).map(function (ex) { return ex.id; }));
   return { warmup: warm, main: mainList };
 }
 
@@ -19048,24 +20180,50 @@ function syncCardCheck(item) {
   if (check) check.classList.toggle('on', item.classList.contains('done'));
 }
 
+/* كارت اليوم يفضّل رسمة ADAM المطابقة لنفس الحركة، من غير تغيير وسائط الشرح. */
+const CLIENT_WARMUP_ART = {
+  ex_arm_circles: 'ex3/ex_arm_circles',
+  ex_band_pull_apart: 'ex3/ex_band_pull_apart',
+  rt_band_pull_apart: 'ex3/ex_band_pull_apart'
+};
+function clientWorkoutArt(exercise) {
+  const isArms = /^دوائر الذراعين$|^arm circles$/i.test(exercise.name || '');
+  const isBand = /^فتح الشريط المطاطي للجانبين$|^band pull[ -]apart$/i.test(exercise.name || '');
+  const id = exercise.libId || (isArms ? 'ex_arm_circles' : isBand ? 'ex_band_pull_apart' : '');
+  const entry = id && libraryEntryById(id);
+  const path = CLIENT_WARMUP_ART[id] || (entry && entry.m) || (MEDIA_EXTRA[id] && MEDIA_EXTRA[id][0]);
+  if (typeof path === 'string' && /^ex[1-7]\/[a-z0-9_-]+$/i.test(path)) return 'media/' + path + '.svg';
+  const stored = [exercise.imageUrl, exercise.image].find(value => typeof value === 'string' && /^media\/ex[1-7]\/[a-z0-9_-]+\.svg$/i.test(value));
+  return stored || '';
+}
+
+function workoutCardFallback(sectionKey, isWorkout) {
+  if (!isWorkout) return exerciseFallbackArt(sectionKey);
+  const glyph = document.createElement('span');
+  glyph.className = 'exc-fallback workout-glyph';
+  glyph.innerHTML = sectionIconSvg(sectionKey);
+  return glyph;
+}
+
 /* كارت تمرين واحد في شاشة العميل */
-function clientExerciseCard(exercise, sectionKey, order) {
+function clientExerciseCard(exercise, sectionKey, order, isWorkout) {
   const row = document.createElement('div');
   row.className = 'exc-main';
 
   const media = document.createElement('div');
   media.className = 'exc-media';
 
-  const src = thumbSrc(exercise);
+  const previewSrc = thumbSrc(exercise);
+  const src = isWorkout ? clientWorkoutArt(exercise) : previewSrc;
   if (src) {
     const thumb = document.createElement('img');
-    thumb.className = 'exc-photo';
+    thumb.className = isWorkout ? 'exc-photo adam-exercise-art' : 'exc-photo';
     thumb.src = src;
     thumb.alt = '';
     thumb.loading = 'lazy';
     thumb.addEventListener('error', function () {
       thumb.remove();
-      media.insertBefore(exerciseFallbackArt(sectionKey), media.firstChild);
+      media.insertBefore(workoutCardFallback(sectionKey, isWorkout), media.firstChild);
     });
     thumb.addEventListener('click', function (event) {
       event.stopPropagation();
@@ -19073,7 +20231,7 @@ function clientExerciseCard(exercise, sectionKey, order) {
     });
     media.appendChild(thumb);
   } else {
-    media.appendChild(exerciseFallbackArt(sectionKey));
+    media.appendChild(workoutCardFallback(sectionKey, isWorkout));
   }
 
   const num = document.createElement('span');
@@ -19121,11 +20279,11 @@ function clientExerciseCard(exercise, sectionKey, order) {
 
   info.appendChild(chips);
 
-  if (!src && exerciseHasAnatomyDetail(exercise)) {
+  if (!src && (previewSrc || exerciseHasAnatomyDetail(exercise))) {
     const detailBtn = document.createElement('button');
     detailBtn.type = 'button';
     detailBtn.className = 'link anatomy-detail-btn';
-    detailBtn.textContent = t('anatomy_section_title');
+    detailBtn.textContent = previewSrc ? (lang === 'ar' ? 'عرض الحركة' : 'Show exercise') : t('anatomy_section_title');
     detailBtn.addEventListener('click', function (event) {
       event.stopPropagation();
       openPreview(exercise);
@@ -19326,7 +20484,7 @@ function openFocus(startIndex) {
   if (!focusList.length) return;
   focusIndex = Math.max(0, Math.min(focusList.length - 1, startIndex || 0));
   document.getElementById('focus-log-box').classList.add('hidden');
-  document.getElementById('focus-log-toggle').textContent = t('log_actual_btn');
+  document.getElementById('focus-log-label').textContent = t('log_actual_btn');
   fxHideMini();
   focusMode.classList.remove('hidden');
   document.body.classList.add('focus-open');
@@ -19340,8 +20498,9 @@ function closeFocus() {
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* تجاهل */ }
   focusMode.classList.add('hidden');
   document.body.classList.remove('focus-open');
-  saveFocusSession();
+  const doneEntry = saveFocusSession();
   showClientDay();
+  try { showWorkoutDone(doneEntry); } catch (e) { /* الملخص اختياري */ }
 }
 
 /* ============================================================
@@ -19404,6 +20563,7 @@ function saveFocusSession() {
   clientSessions = appendSession(clientSessions, entry);
   sessionClockClear();
   setDoc(doc(db, 'progress', clientEmail), { sessions: clientSessions }, { merge: true }).catch(function () { /* مش مشكلة */ });
+  return entry;
 }
 
 document.getElementById('focus-close').addEventListener('click', closeFocus);
@@ -19420,7 +20580,7 @@ document.getElementById('focus-next').addEventListener('click', function () {
 document.getElementById('focus-log-toggle').addEventListener('click', function () {
   const box = document.getElementById('focus-log-box');
   const open = box.classList.toggle('hidden');
-  this.textContent = open ? t('log_actual_btn') : t('hide_actual_btn');
+  document.getElementById('focus-log-label').textContent = open ? t('log_actual_btn') : t('hide_actual_btn');
   if (!open) renderFocusLogBox();
 });
 
@@ -19450,16 +20610,26 @@ function fxToast(msg) {
 
 /* تنبيه: رسالة جوه التطبيق + اهتزاز + إشعار نظام لو الصفحة في الخلفية والإذن متاح */
 function fxNotify(msg) {
+  if (accountPauseEmail) return;
+  const user = auth.currentUser;
   fxToast(msg);
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
   try {
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    if (user && user.email && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       const opts = { body: msg, icon: './icon-192.png', tag: 'adam-fx' };
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistration().then(function (reg) {
-          if (reg) reg.showNotification('ADAM', opts); else new Notification('ADAM', opts);
-        }).catch(function () {});
-      } else new Notification('ADAM', opts);
+      const allowed = currentProviderEmail ? Promise.resolve(true) :
+        getDocFromServer(doc(db, 'clients', user.email.toLowerCase())).then(function (snapshot) {
+          return !snapshot.exists() || snapshot.data().accountPaused !== true;
+        });
+      allowed.then(function (ok) {
+        if (!ok || accountPauseEmail || auth.currentUser !== user) return;
+        function send(reg) {
+          if (accountPauseEmail || auth.currentUser !== user) return;
+          return reg ? reg.showNotification('ADAM', opts) : new Notification('ADAM', opts);
+        }
+        if ('serviceWorker' in navigator) return navigator.serviceWorker.getRegistration().then(send);
+        return send(null);
+      }).catch(function () { /* حالة الإيقاف مش معروفة: التنبيه الخارجي مش لازم */ });
     }
   } catch (e) {}
 }
@@ -19471,6 +20641,7 @@ function fxAskPermission() {
 }
 
 function fxBeep() {
+  if (accountPauseEmail) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -19484,10 +20655,74 @@ function fxBeep() {
 }
 
 /* ---------- تصغير / تكبير ---------- */
+/* حالة التصغير بتتحفظ على الجهاز، فلو عمل refresh أو قفل وفتح تاني
+   بيرجع يلاقي التمرين المصغّر زي ما سابه. */
+const MINI_KEY = 'adam-mini-workout-v1';
+let fxRestoreTried = false;
+function fxMiniSave() {
+  try {
+    const entry = focusEntry();
+    if (!entry) return;
+    localStorage.setItem(MINI_KEY, JSON.stringify({
+      mini: 1, email: clientEmail || '', day: clientDay, session: clientSession, key: entry.key
+    }));
+  } catch (e) {}
+}
+function fxMiniForget() {
+  try { localStorage.removeItem(MINI_KEY); } catch (e) {}
+}
+function fxRestoreMini() {
+  if (fxRestoreTried || fx.mini) return;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(MINI_KEY)); } catch (e) {}
+  if (!saved || !saved.mini) { fxRestoreTried = true; return; }
+  if (!clientEmail || saved.email !== clientEmail) { fxRestoreTried = true; return; }
+  const whole = clientWeek[clientDay];
+  if (!whole || whole.rest) return;                 /* البيانات لسه مجتش */
+  if (saved.day !== clientDay || saved.session !== clientSession) { fxRestoreTried = true; fxMiniForget(); return; }
+  const list = buildFocusList(clientView(), clientPrefix());
+  if (!list.length) return;
+  fxRestoreTried = true;
+  const idx = list.findIndex(function (item) { return item.key === saved.key; });
+  if (idx < 0) { fxMiniForget(); return; }
+  focusList = list;
+  focusIndex = idx;
+  fx.mini = true;
+  fxPaintMini();
+  const mini = document.getElementById('focus-mini');
+  if (!mini) return;
+  mini.classList.remove('hidden');
+  fxMiniSave();
+  fxMiniSync();
+  window.ADAM_DOCK?.register(mini, 'workout');
+  window.ADAM_DOCK?.refresh();
+}
+
 function fxHideMini() {
   fx.mini = false;
   const m = document.getElementById('focus-mini');
   if (m) m.classList.add('hidden');
+  fxMiniForget();
+  fxMiniSync();
+}
+
+/* المصغّر لازم يفضل مع العميل وهو بيتنقل بين التابات: جوه كارت التمرين
+   في تبويب التمرين، وطاير فوق المحتوى في باقي التابات. */
+function fxMiniSync() {
+  const mini = document.getElementById('focus-mini');
+  if (!mini) return;
+  const onTraining = !!(clientTraining && !clientTraining.classList.contains('hidden'));
+  if (fx.mini && !onTraining) {
+    if (mini.parentElement !== document.body) document.body.appendChild(mini);
+    document.body.classList.add('mini-floating');
+  } else {
+    document.body.classList.remove('mini-floating');
+    if (mini.parentElement === document.body) {
+      const card = document.getElementById('sess-card');
+      if (card) card.appendChild(mini);
+    }
+  }
+  window.ADAM_DOCK?.refresh();
 }
 
 function fxMinimize() {
@@ -19497,7 +20732,12 @@ function fxMinimize() {
   document.body.classList.remove('focus-open');
   showClientDay();
   fxPaintMini();
-  document.getElementById('focus-mini').classList.remove('hidden');
+  const mini = document.getElementById('focus-mini');
+  mini.classList.remove('hidden');
+  fxMiniSave();
+  fxMiniSync();
+  window.ADAM_DOCK?.register(mini, 'workout');
+  window.ADAM_DOCK?.refresh();
 }
 
 function fxExpand() {
@@ -19678,6 +20918,19 @@ function fxRenderMusic() {
 function fxWire() {
   const q = function (id) { return document.getElementById(id); };
   q('focus-min').addEventListener('click', fxMinimize);
+  const quickMin = q('fx-quick-min');
+  if (quickMin) quickMin.addEventListener('click', function () {
+    /* تصغير من غير ما يدخل الجلسة: بيفتح على أول تمرين لسه مخلصش وبعدين يصغّر */
+    const list = buildFocusList(clientView(), clientPrefix());
+    if (!list.length) return;
+    let start = 0;
+    for (let i = 0; i < list.length; i++) {
+      const total = exerciseSetCount(list[i].exercise) || 1;
+      if (setsDoneFor(setsDoneToday, list[i].key, total) < total) { start = i; break; }
+    }
+    openFocus(start);
+    fxMinimize();
+  });
   q('fx-mini-go').addEventListener('click', fxExpand);
   q('fx-timer-btn').addEventListener('click', function () {
     const p = q('fx-timer');
@@ -20125,8 +21378,8 @@ function buildRestBox(box) {
   plus.textContent = t('rest_add15');
   plus.addEventListener('click', function () {
     if (!restTimer) return;
-    restTimer.left += 15; restTimer.total += 15; restTimer.said10 = false;
-    paintRestTimer();
+    restTimer.endAt += 15000; restTimer.total += 15; restTimer.said10 = false;
+    tickRestTimer();
   });
   const skip = document.createElement('button');
   skip.type = 'button';
@@ -20142,24 +21395,49 @@ function startRestTimer(exercise, setsLeft) {
   const box = document.getElementById('focus-rest');
   if (!box) return;
   const sec = parseRestSeconds(exercise && exercise.rest) || REST_DEFAULT_SEC;
-  restTimer = { total: sec, left: sec, interval: 0, said10: sec <= 12 };
+  /* الوقت يُحسب من ساعة الجهاز (endAt) لا بعدّ الثواني، لأن المتصفح يبطّئ
+     العدّاد عندما تُغلق الشاشة أو يذهب التطبيق إلى الخلفية */
+  restTimer = { total: sec, left: sec, endAt: Date.now() + sec * 1000, interval: 0, said10: sec <= 12 };
   buildRestBox(box);
   box.classList.remove('hidden');
   paintRestTimer();
   sayCue(setsLeft === 1 ? t('rest_cue_start_1') : fill('rest_cue_start', { n: setsLeft }), false);
-  restTimer.interval = setInterval(function () {
-    if (!restTimer) return;
-    restTimer.left -= 1;
-    if (!restTimer.said10 && restTimer.left === 10) { restTimer.said10 = true; sayCue(t('rest_cue_10'), false); }
-    if (restTimer.left <= 0) {
-      sayCue(t('rest_cue_go'), true);
-      try { if (navigator.vibrate) navigator.vibrate([180, 80, 180]); } catch (e) { /* تجاهل */ }
-      stopRestTimer();
-      return;
-    }
-    paintRestTimer();
-  }, 1000);
+  restTimer.interval = setInterval(tickRestTimer, 500);
 }
+
+function tickRestTimer() {
+  if (!restTimer) return;
+  restTimer.left = Math.max(0, Math.ceil((restTimer.endAt - Date.now()) / 1000));
+  if (!restTimer.said10 && restTimer.left <= 10 && restTimer.left > 0) {
+    restTimer.said10 = true;
+    if (!document.hidden) sayCue(t('rest_cue_10'), false);
+  }
+  if (restTimer.left <= 0) {
+    const wasHidden = document.hidden;
+    sayCue(t('rest_cue_go'), true);
+    try { if (navigator.vibrate) navigator.vibrate([180, 80, 180]); } catch (e) { /* تجاهل */ }
+    if (wasHidden) restDoneNotice();
+    stopRestTimer();
+    return;
+  }
+  paintRestTimer();
+}
+
+/* انتهاء الراحة والتطبيق في الخلفية: إشعار من النظام إذا كان العميل قد سمح بالإشعارات */
+function restDoneNotice() {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body: t('rest_cue_go'), icon: './icon-192.png', tag: 'adam-rest', renotify: true, vibrate: [180, 80, 180] };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg) reg.showNotification('ADAM', opts); else new Notification('ADAM', opts);
+      }).catch(function () { /* تجاهل */ });
+    } else new Notification('ADAM', opts);
+  } catch (e) { /* تجاهل */ }
+}
+
+/* عند الرجوع للتطبيق: حدّث العدّاد فورًا بدل انتظار الثانية التالية */
+document.addEventListener('visibilitychange', function () { if (!document.hidden) tickRestTimer(); });
 
 /* ---------- بديل التمرين حسب الأداة المتاحة ---------- */
 
@@ -20435,9 +21713,10 @@ function showClientDay() {
   const multi = hasManySessions(wholeDay) && !wholeDay.rest;
   renderClientSessionTabs(wholeDay, isToday);
 
-  dayName.textContent = multi
+  const sessionTitle = multi
     ? sessionLabel(day, clientSession) + (day.time ? ' · ' + prettyTime(day.time) : '')
     : (tr(day.title) || (clientDay === todayIndex ? t('today_workout') : days()[clientDay]));
+  dayName.textContent = sessionTitle.replace(/تقسييم(?=\s+علوي)/g, 'تقسيم');
   clientSections.innerHTML = '';
 
   let tplLine = document.getElementById('client-tpl-line');
@@ -20471,15 +21750,18 @@ function showClientDay() {
 
   const startBtn = document.getElementById('start-session-btn');
   if (startBtn) startBtn.classList.toggle('hidden', !isToday || !!day.rest || dayCount(day) === 0);
+  const quickMinBtn = document.getElementById('fx-quick-min');
+  if (quickMinBtn) quickMinBtn.classList.toggle('hidden', !isToday || !!day.rest || dayCount(day) === 0 || fx.mini);
 
   const total = dayCount(day);
   renderPickSessionBtn(wholeDay, isToday);
   finishButton.textContent = t('finish_workout');
+  fxRestoreMini();
   finishButton.classList.toggle('hidden', !isToday || day.rest || total === 0);
   resetButton.classList.toggle('hidden', !isToday || day.rest || total === 0);
 
   if (day.rest) {
-    clientSections.appendChild(clientStateCard('rest', t('rest_title'), t('rest_msg')));
+    clientSections.appendChild(clientStateCard('rest', t('rest_title'), t('rest_msg'), 'rest'));
   } else if (total === 0) {
     clientSections.appendChild(clientStateCard('empty', t('no_plan_title'), t('no_plan'), 'barbell'));
     appendOwnWorkout(clientSections);
@@ -20518,7 +21800,7 @@ function showClientDay() {
         item.className = 'exc-card';
         item.style.setProperty('--sec', tint[0]);
         item.dataset.key = exKey;
-        item.appendChild(clientExerciseCard(exercise, key, order));
+        item.appendChild(clientExerciseCard(exercise, key, order, true));
 
         if (isToday && doneToday.indexOf(exKey) !== -1) {
           item.classList.add('done');
@@ -20528,8 +21810,11 @@ function showClientDay() {
           /* السبحة: خرزة لكل مجموعة — الدوس عليها بيقفل المجموعة */
           const totalSets = exerciseSetCount(exercise) || 1;
           const beadsBox = document.createElement('div');
-          beadsBox.className = 'beads';
-          item.appendChild(beadsBox);
+          beadsBox.className = 'beads workout-set-beads';
+          const hint = document.createElement('div');
+          hint.className = 'workout-set-hint';
+          hint.textContent = lang === 'ar' ? 'المجموعات: اضغط على رقم المجموعة بعد أن تنهيها' : 'Sets: tap a number after completing that set';
+          item.append(hint, beadsBox);
 
           function paintBeads() {
             const n = setsDoneFor(setsDoneToday, exKey, totalSets);
@@ -20563,7 +21848,7 @@ function showClientDay() {
           logBtn.className = 'log-actual-btn';
           const logBtnIcon = document.createElement('span');
           logBtnIcon.className = 'inline-icon';
-          logBtnIcon.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"></path><line x1="14" y1="7" x2="17" y2="10"></line></svg>';
+          logBtnIcon.innerHTML = piTag('log-entry');
           const logBtnLabel = document.createElement('span');
           logBtnLabel.textContent = t('log_actual_btn');
           logBtn.appendChild(logBtnIcon);
@@ -20688,7 +21973,7 @@ function showClientRehab() {
     clientRehabTitle.textContent = '';
     clientRehabAbout.classList.add('hidden');
     clientRehabPhases.innerHTML = '';
-    const emptyCard = clientStateCard('empty', t('no_rehab_title'), sqL('لا يوجد برنامج تأهيل لك بعد. إن كانت لديك إصابة أو ألم، فأبلغ فريقك وسيجهّزون لك برنامجًا يناسب حالتك.', 'No rehab program yet. If you have an injury or pain, tell your team and they will set one up for you.'), 'firstaid');
+    const emptyCard = clientStateCard('empty', t('no_rehab_title'), sqL('لا يوجد برنامج تأهيل لك بعد. إن كانت لديك إصابة أو ألم، فأبلغ فريقك وسيجهّزون لك برنامجًا يناسب حالتك.', 'No rehab program yet. If you have an injury or pain, tell your team and they will set one up for you.'), 'adambody');
     const injBtn = document.createElement('button');
     injBtn.type = 'button'; injBtn.className = 'state-action';
     injBtn.textContent = sqL('🩹 بلّغ عن إصابة', '🩹 Report an injury');
@@ -20802,7 +22087,7 @@ function showClientRehab() {
           logBtn.className = 'log-actual-btn';
           const logBtnIcon = document.createElement('span');
           logBtnIcon.className = 'inline-icon';
-          logBtnIcon.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1z"></path><line x1="14" y1="7" x2="17" y2="10"></line></svg>';
+          logBtnIcon.innerHTML = piTag('log-entry');
           const logBtnLabel = document.createElement('span');
           logBtnLabel.textContent = t('log_actual_btn');
           logBtn.appendChild(logBtnIcon);
@@ -22711,6 +23996,216 @@ window.__adamScan = {
   }
 };
 
+/* ============================================================
+   جسر صورة الطبق (adam-plate.js): العميل يصوّر طبقه، والمدرب أو
+   فريق العميل يراجع الكميات ويؤكّدها. لا تقدير آلي للسعرات.
+   plates/{id} بيانات صغيرة، والصورة في plates/{id}/img/main
+   ============================================================ */
+const PLATE_KEEP_DAYS = 30;
+const plateNameCache = {};
+
+function plateMapDocs(snap) {
+  return (snap && snap.docs ? snap.docs : []).map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+}
+
+function plateMerge(lists) {
+  const seen = {};
+  const out = [];
+  lists.forEach(function (list) {
+    list.forEach(function (p) { if (!seen[p.id]) { seen[p.id] = true; out.push(p); } });
+  });
+  return out;
+}
+
+window.__adamPlate = {
+  self: scanSelfEmail,
+  me: function () { return authEmailLower(); },
+  isCoach: function () { return !!currentProviderEmail; },
+  isAdmin: function () { try { return isFullAdminAccount(); } catch (e) { return false; } },
+  lang: function () { return lang; },
+  today: function () { return todayStamp; },
+  mealName: function (key) { return mealName(key); },
+  mealKeys: function () { return MEAL_KEYS.slice(); },
+  guessMeal: scanGuessMeal,
+  currentClient: function () { return { email: currentClient || '', name: currentClientName || '' }; },
+  clientName: async function (email) {
+    if (plateNameCache[email] !== undefined) return plateNameCache[email];
+    let name = '';
+    try {
+      const snap = await getDoc(doc(db, 'clients', email));
+      if (snap.exists()) name = snap.data().name || '';
+    } catch (e) { name = ''; }
+    plateNameCache[email] = name;
+    return name;
+  },
+  /* العميل يرسل الصورة: نقرأ مدربه وفريقه من مستنده حتى تطابق القواعد */
+  create: async function (info) {
+    const me = scanSelfEmail();
+    if (!me) return { error: 'no-client' };
+    const snap = await getDoc(doc(db, 'clients', me));
+    const c = snap.exists() ? snap.data() : {};
+    const coach = String(c.coachEmail || '');
+    const team = Array.isArray(c.teamEmails) ? c.teamEmails : [];
+    if (!coach && !team.length) return { error: 'no-coach' };
+    const ref = await addDoc(collection(db, 'plates'), {
+      clientEmail: me,
+      coachEmail: coach,
+      teamEmails: team,
+      day: info.day || todayStamp,
+      meal: MEAL_KEYS.indexOf(info.meal) >= 0 ? info.meal : scanGuessMeal(),
+      note: String(info.note || '').slice(0, 300),
+      status: 'pending',
+      createdAt: Date.now()
+    });
+    try {
+      await setDoc(doc(db, 'plates', ref.id, 'img', 'main'), { photo: info.photo });
+    } catch (error) {
+      try { await deleteDoc(doc(db, 'plates', ref.id)); } catch (e) { /* نكمل */ }
+      throw error;
+    }
+    return { id: ref.id };
+  },
+  listMine: async function (days) {
+    const me = scanSelfEmail();
+    if (!me) return [];
+    const lists = await Promise.all(days.map(function (d) {
+      return getDocs(query(collection(db, 'plates'), where('clientEmail', '==', me), where('day', '==', d)))
+        .then(plateMapDocs).catch(function () { return []; });
+    }));
+    return plateMerge(lists);
+  },
+  /* صور عميل واحد للمدرب: القواعد تسمح بالاستعلام المقيّد بالمدرب أو الفريق */
+  listForClient: async function (email) {
+    const me = authEmailLower();
+    if (!email || !me) return [];
+    const tries = [];
+    if (window.__adamPlate.isAdmin()) {
+      tries.push(query(collection(db, 'plates'), where('clientEmail', '==', email)));
+    } else {
+      tries.push(query(collection(db, 'plates'), where('clientEmail', '==', email), where('coachEmail', '==', me)));
+      tries.push(query(collection(db, 'plates'), where('clientEmail', '==', email), where('teamEmails', 'array-contains', me)));
+    }
+    const lists = await Promise.all(tries.map(function (q) { return getDocs(q).then(plateMapDocs).catch(function () { return []; }); }));
+    return plateMerge(lists);
+  },
+  listPending: async function () {
+    const me = authEmailLower();
+    if (!me || !currentProviderEmail) return [];
+    const lists = await Promise.all([
+      getDocs(query(collection(db, 'plates'), where('coachEmail', '==', me), where('status', '==', 'pending'))).then(plateMapDocs).catch(function () { return []; }),
+      getDocs(query(collection(db, 'plates'), where('teamEmails', 'array-contains', me))).then(plateMapDocs).catch(function () { return []; })
+    ]);
+    return plateMerge(lists).filter(function (p) { return p.status === 'pending'; });
+  },
+  photo: async function (id) {
+    try {
+      const snap = await getDoc(doc(db, 'plates', id, 'img', 'main'));
+      return snap.exists() ? (snap.data().photo || '') : '';
+    } catch (e) { return ''; }
+  },
+  review: async function (id, data) {
+    const me = authEmailLower();
+    const patch = {
+      status: data.status === 'retake' ? 'retake' : 'confirmed',
+      coachNote: String(data.coachNote || '').slice(0, 300),
+      reviewedBy: me,
+      reviewedAt: Date.now()
+    };
+    if (patch.status === 'confirmed') {
+      patch.items = (data.items || []).slice(0, 20).map(function (it) {
+        return {
+          name: String(it.name || '').slice(0, 120),
+          foodId: String(it.foodId || ''),
+          grams: Math.max(1, Math.round((Number(it.grams) || 0) * 10) / 10),
+          c100: Number(it.c100) || 0,
+          p100: Number(it.p100) || 0,
+          cb100: Number(it.cb100) || 0,
+          f100: Number(it.f100) || 0
+        };
+      });
+      patch.total = mealTotals(patch.items);
+    }
+    await updateDoc(doc(db, 'plates', id), patch);
+    return patch;
+  },
+  remove: async function (id) {
+    await deleteDoc(doc(db, 'plates', id, 'img', 'main')).catch(function () { /* قد لا توجد صورة */ });
+    await deleteDoc(doc(db, 'plates', id));
+  },
+  /* حذف صور العميل الأقدم من ٣٠ يومًا، مرة في اليوم */
+  cleanupMine: async function () {
+    const me = scanSelfEmail();
+    if (!me) return;
+    const key = 'adamplate:clean:' + me;
+    try { if (localStorage.getItem(key) === todayStamp) return; } catch (e) { /* نكمل */ }
+    const limit = new Date();
+    limit.setDate(limit.getDate() - PLATE_KEEP_DAYS);
+    const cutoff = dateStamp(limit);
+    try {
+      const all = plateMapDocs(await getDocs(query(collection(db, 'plates'), where('clientEmail', '==', me))));
+      for (let i = 0; i < all.length; i++) {
+        if (String(all[i].day || '') < cutoff) await window.__adamPlate.remove(all[i].id);
+      }
+      localStorage.setItem(key, todayStamp);
+    } catch (e) { /* نحاول مرة أخرى لاحقًا */ }
+  },
+  foods: function (term) {
+    const q = String(term || '').trim().toLowerCase();
+    if (!q) return [];
+    return allFoods().filter(function (food) {
+      return String(food.ar || '').toLowerCase().indexOf(q) !== -1
+          || String(food.ar || '').indexOf(foodTermFusha(q)) !== -1
+          || String(food.en || '').toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 30).map(function (food) {
+      const item = makeFoodItem(food, 100);
+      return { id: food.id || '', name: item.name, c100: item.c100, p100: item.p100, cb100: item.cb100, f100: item.f100, photo: foodPhoto(food) };
+    });
+  },
+  totals: function (items) { return mealTotals(items || []); },
+  /* صورة الصنف من مكتبة ADAM (media-food)، أو نص فارغ */
+  foodPhoto: function (id) { return id ? foodPhoto({ id: String(id) }) : ''; },
+  /* الكميات المؤكدة تدخل سجل أكل اليوم مرة واحدة (نعرفها بمعرّف الصورة) */
+  addToLog: async function (plates) {
+    const me = scanSelfEmail();
+    if (!me) return 0;
+    const list = (plates || []).filter(function (p) { return p.status === 'confirmed' || p.status === 'retake'; });
+    if (!list.length) return 0;
+    await loadFoodLog(me);
+    let changed = 0;
+    list.forEach(function (p) {
+      const day = logDay(p.day || todayStamp);
+      const mine = day.extra.filter(function (it) { return it.plateId === p.id; });
+      const stamp = Number(p.reviewedAt) || 0;
+      /* مؤكدة ومسجلة بنفس المراجعة: لا شيء. أعاد المدرب المراجعة أو طلب صورة أخرى: نحذف القديم */
+      if (p.status === 'confirmed' && mine.length && mine[0].plateAt === stamp) return;
+      if (mine.length) {
+        day.extra = day.extra.filter(function (it) { return it.plateId !== p.id; });
+        changed++;
+      }
+      if (p.status !== 'confirmed' || !Array.isArray(p.items)) return;
+      p.items.forEach(function (it) {
+        day.extra.push({
+          name: it.name, foodId: it.foodId || '', grams: Number(it.grams) || 0,
+          c100: Number(it.c100) || 0, p100: Number(it.p100) || 0, cb100: Number(it.cb100) || 0, f100: Number(it.f100) || 0,
+          meal: MEAL_KEYS.indexOf(p.meal) >= 0 ? p.meal : 'snack', plateId: p.id, plateAt: stamp, src: 'plate'
+        });
+      });
+      changed++;
+    });
+    if (changed) {
+      saveFoodLog();
+      try { if (clientNutritionPanel && !clientNutritionPanel.classList.contains('hidden')) showClientNutrition(); } catch (e) { /* الشاشة لم تُرسم بعد */ }
+    }
+    return changed;
+  },
+  inLog: function (plateId) {
+    return Object.keys(clientFoodLog).some(function (k) {
+      const d = clientFoodLog[k];
+      return d && Array.isArray(d.extra) && d.extra.some(function (it) { return it.plateId === plateId; });
+    });
+  }
+};
+
 /* ---------- وجبات العميل: يعلّم اللي أكله ويضيف اللي مكانش في الخطة ---------- */
 
 /*
@@ -22720,7 +24215,7 @@ window.__adamScan = {
 function portionText(item) {
   const grams = Math.round(Number(item.grams) || 0);
   if (item && item.unit && item.qty) {
-    return tidyNumber(item.qty) + ' ' + unitName(item.unit) + ' · ' + grams + t('fuel_g');
+    return [tidyNumber(item.qty) + ' ' + unitName(item.unit), grams + t('fuel_g')];
   }
 
   /*
@@ -22733,10 +24228,10 @@ function portionText(item) {
     const row = servings.list[0];
     const qty = Math.round((grams / row[1]) * 4) / 4;
     if (qty >= 0.25 && qty <= 8) {
-      return '≈ ' + tidyNumber(qty) + ' ' + unitName(row[0]) + ' · ' + grams + t('fuel_g');
+      return ['≈ ' + tidyNumber(qty) + ' ' + unitName(row[0]), grams + t('fuel_g')];
     }
   }
-  return grams + t('fuel_g');
+  return [grams + t('fuel_g')];
 }
 
 function loggedFoodRow(item, opts) {
@@ -22768,12 +24263,16 @@ function loggedFoodRow(item, opts) {
   const m = itemMacros(item);
   const macros = document.createElement('div');
   macros.className = 'food-macros';
-  macros.textContent =
-    portionText(item) + ' · ' +
-    Math.round(m.kcal) + ' ' + t('t_kcal') + ' · ' +
-    t('t_protein') + ' ' + m.protein.toFixed(1) + ' · ' +
-    t('t_carbs') + ' ' + m.carbs.toFixed(1) + ' · ' +
-    t('t_fat') + ' ' + m.fat.toFixed(1);
+  portionText(item).concat([
+    Math.round(m.kcal) + ' ' + t('t_kcal'),
+    t('t_protein') + ' ' + m.protein.toFixed(1),
+    t('t_carbs') + ' ' + m.carbs.toFixed(1),
+    t('t_fat') + ' ' + m.fat.toFixed(1)
+  ]).forEach(function (fact) {
+    const part = document.createElement('bdi');
+    part.textContent = fact;
+    macros.appendChild(part);
+  });
   info.appendChild(macros);
   li.appendChild(info);
 
@@ -23409,7 +24908,7 @@ function classInfoBox(cls) {
   } else {
     const count = document.createElement('div');
     count.className = 'class-count';
-    count.textContent = fill('members_count', { n: members });
+    count.textContent = members === 1 ? t('members_count_one') : fill('members_count', { n: members });
     box.appendChild(count);
   }
 
@@ -24396,9 +25895,17 @@ function refreshAll() {
     loadWelcomeStories();
     loadWelcomeTrustStat();
     fillProviderApplySpecialtySelect();
+  } else {
+    welcomeLangDirty = true;
   }
   if (!calculatorsScreen.classList.contains('hidden')) fillCalcSelects();
-  if (!progressScreen.classList.contains('hidden')) fillCheckinSelects();
+  /* الشريط السفلي بيفضل ظاهر فوق شاشة «تقدّمي» كمان، فنعيد كتابته بأي شاشة هو ظاهر عليها */
+  { const ab = document.getElementById('client-appbar'); if (ab && !ab.classList.contains('hidden') && clientScreen.classList.contains('hidden')) { try { renderRoleAppbar(appbarRole()); } catch (e) { /* اختياري */ } } }
+  if (!progressScreen.classList.contains('hidden')) {
+    fillCheckinSelects();
+    /* ملخص «تقدّمي» والقوائم مبنية بنص ثابت وقت الرسم، فنعيد رسمها باللغة الجديدة */
+    [renderSessionsPanel, renderInbodyList, renderCheckinList].forEach(function (fn) { try { fn(); } catch (e) { /* اختياري */ } });
+  }
   if (!coachScreen.classList.contains('hidden')) {
     renderCoachBasics();
     if (coachMode === 'rehab') showRehab();
@@ -24406,8 +25913,12 @@ function refreshAll() {
     else if (coachMode === 'injuries') loadCoachInjuryReports();
     else showCoachDay();
   }
-  if (!clientScreen.classList.contains('hidden')) {
+  /* شاشة العميل بتتعاد رسمها كمان لو اللغة اتغيّرت وهو على شاشة «تقدّمي» أو غيرها،
+     عشان لما يرجع لتمرينه ميلاقيش الأيام والكروت بلغة قديمة */
+  if (!clientScreen.classList.contains('hidden') || (clientEmail && !currentProviderEmail)) {
     renderAppbar();
+    /* زرار «رجوع» و«صمّم تمرينك بنفسك» فوق الأقسام بيتكتبوا مرة واحدة وقت فتح القسم */
+    try { ensureClientBackBars(); ensureOwnLinks(); } catch (e) { /* اختياري */ }
     renderVerifyBanner(auth.currentUser);
     if (clientMode === 'home') renderClientHome();
     renderSafetyBanner();
@@ -24456,7 +25967,7 @@ function refreshAll() {
   if (!clearanceScreen.classList.contains('hidden') && clearanceRows.length) renderClearanceList();
   if (!providersScreen.classList.contains('hidden')) { fillSpecialtySelect(); loadProviders(); }
   if (!providerHomeScreen.classList.contains('hidden') && currentProviderData) showProviderHome(currentProviderData);
-  if (!onboardingScreen.classList.contains('hidden')) { fillGenderSelect(); fillDobSelects(); fillActivitySelect(); fillSportSelect(obSport, true); fillGoalSelect(); renderGenderRows(); renderActivityTiles(); renderSportGroupDial(); renderSportRows(); renderGoalTiles(); renderFocusChips(); fillWorkNatureSelect(); renderWorkNatureRows(); fillTrainingDaysSelect(); renderTrainingDaysRows(); renderScheduleRows(); renderChosenSports(); renderSourceRow(); fillSleepQualitySelect(); fillSleepExtraSelects(); applyOnboardingMode(); fillMealsPerDaySelect(); renderMealsPerDayRows(); }
+  if (!onboardingScreen.classList.contains('hidden')) { fillGenderSelect(); fillDobSelects(); fillActivitySelect(); fillSportSelect(obSport, true); fillGoalSelect(); renderGenderRows(); renderActivityTiles(); renderSportGroupDial(); renderSportRows(); renderGoalTiles(); renderFocusChips(); fillWorkNatureSelect(); renderWorkNatureRows(); fillTrainingDaysSelect(); renderTrainingDaysRows(); renderScheduleRows(); renderChosenSports(); renderSourceRow(); fillSleepQualitySelect(); fillSleepExtraSelects(); applyOnboardingMode(); fillMealsPerDaySelect(); renderMealsPerDayRows(); mountFieldArt(); }
   if (!teamScreen.classList.contains('hidden')) loadTeamPicker(selectedTeam);
   if (!injuryScreen.classList.contains('hidden')) { refreshHotspots(); loadInjuryHistory(); }
   if (!teamViewScreen.classList.contains('hidden')) loadTeamView();
@@ -24686,7 +26197,7 @@ async function loadProviders() {
   providersList.innerHTML = '';
   providersMessage.textContent = t('loading');
   try {
-    const snapshot = await getDocs(collection(db, 'providers'));
+    const snapshot = await getDocsCached('providers');
     providers = snapshot.docs.map(providerFromDoc);
     backfillProviderPublic(providers).catch(function () {});
 
@@ -25239,7 +26750,7 @@ document.getElementById('welcome-login-btn').addEventListener('click', function 
 });
 
 function adamOpenGuest() {
-  import('./adam-plus.js?v=18').then(function (m) { m.open('guest'); }).catch(function (e) { if (window.console) console.error(e); });
+  import('./adam-plus.js?v=21').then(function (m) { m.open('guest'); }).catch(function (e) { if (window.console) console.error(e); });
 }
 ['welcome-guest-btn', 'welcome-sticky-guest-btn'].forEach(function (id) {
   var gb = document.getElementById(id);
@@ -25288,7 +26799,9 @@ function localiseReps(text) {
 
 /* ---------- صفحات التخصصات تحت الكاروسيل ---------- */
 
-const WELCOME_PILLAR_KEYS = ['training', 'rehab', 'nutrition', 'medical'];
+// داخل تطبيق iPhone لا تظهر الاستشارة الطبية (قاعدة أبل 5.1.1(ix))
+const IOS_APP = document.documentElement.classList.contains('ios-app');
+const WELCOME_PILLAR_KEYS = IOS_APP ? ['training', 'rehab', 'nutrition'] : ['training', 'rehab', 'nutrition', 'medical'];
 let currentWelcomePillar = 'training';
 
 /*
@@ -25510,10 +27023,10 @@ async function loadWelcomeTeamPreview() {
   let providers = [];
   try {
     /* الصفحة العامة بتقرا الكارت العام بس — مستند المتخصص نفسه مابقاش مفتوح للعامة */
-    const snapshot = await getDocs(collection(db, 'providerPublic'));
+    const snapshot = await getDocsCached('providerPublic');
     providers = snapshot.docs
       .map(function (item) { return Object.assign({ email: item.id }, item.data()); })
-      .filter(function (p) { return p.name && providerSpecialties(p).length; })
+      .filter(function (p) { return p.name && providerSpecialties(p).length && !hideTestProviderFromMe(p); })
       .slice(0, 8);
   } catch (error) {
     providers = [];
@@ -25572,7 +27085,8 @@ async function loadWelcomeTeamPreview() {
 
 /* ---------- أسئلة شائعة ---------- */
 
-const FAQ_KEYS = ['1', '2', '3', '4', '5'];
+// السؤال 3 عن طرق الدفع: لا يظهر داخل تطبيق iPhone (قاعدة أبل 3.1.1)
+const FAQ_KEYS = document.documentElement.classList.contains('ios-app') ? ['1', '2', '4', '5'] : ['1', '2', '3', '4', '5'];
 
 /*
  * ============ مكوّن الكروت المتراصّة (Deck) ============
@@ -25780,6 +27294,7 @@ function fillLeadInterestSelect() {
   none.textContent = t('lead_interest_ph');
   leadInterestSelect.appendChild(none);
   Object.keys(SPECIALTIES).forEach(function (key) {
+    if (window.adamIosHidesSpec && window.adamIosHidesSpec(key)) return;
     const option = document.createElement('option');
     option.value = key;
     option.textContent = specialtyName(key, lang);
@@ -25992,7 +27507,7 @@ const HERO_SLIDES = [
     titleKey: 'hero_slide6_title', subKey: 'hero_slide6_sub',
     rowsKey: 'hero_slide6_rows', footKey: 'hero_slide6_foot', pct: 85
   }
-];
+].filter(function (item) { return !IOS_APP || item.pillar !== 'medical'; });
 
 let heroSlideIndex = 0;
 let heroSlideTimer = null;
@@ -26032,7 +27547,7 @@ const BAND_NODES = [
   { key: 'progress',  pillar: 'training',  color: '#fbbf24', labelKey: 'role_progress',
     art: '<rect x="3" y="13" width="4.2" height="8.5" rx="1.6"/><rect x="9.9" y="9" width="4.2" height="12.5" rx="1.6"/>'
        + '<rect x="16.8" y="4.5" width="4.2" height="17" rx="1.6"/>' }
-];
+].filter(function (item) { return !IOS_APP || item.pillar !== 'medical'; });
 
 /* خلفية بطابع كل تخصص — أنماط SVG بسيطة بتتكرر ورا الهيرو كله */
 function specBackdrop(key, color) {
@@ -26316,7 +27831,11 @@ function updateStickyCta() {
   const heroBtn = document.getElementById('hero2-start-btn');
   if (!heroBtn) return;
   const past = heroBtn.getBoundingClientRect().bottom < 0;
-  welcomeStickyCta.classList.toggle('hidden', !past);
+  /* في آخر الصفحة يظهر زرا «ابدأ مجانًا» و«جرّب دون حساب» نفسهما، فنخفي الشريط الثابت كي لا يغطيهما */
+  const endBtn = document.getElementById('welcome-start-btn');
+  const er = endBtn ? endBtn.getBoundingClientRect() : null;
+  const endInView = !!(er && er.height && er.top < window.innerHeight && er.bottom > 0);
+  welcomeStickyCta.classList.toggle('hidden', !past || endInView);
 }
 
 window.addEventListener('scroll', updateStickyCta, { passive: true });
@@ -26335,7 +27854,7 @@ const TEAM_FIGURES = [
   { key: 'nutrition', c1: '#38bdf8', c2: '#0369a1', labelKey: 'role_nutrition', pillar: 'nutrition', photo: 'assets/team/nutrition.jpg' },
   { key: 'doctor',    c1: '#a78bfa', c2: '#6d28d9', labelKey: 'role_doctor',    pillar: 'medical', photo: 'assets/team/medical.jpg' },
   { key: 'psych',     c1: '#f472b6', c2: '#be185d', labelKey: 'role_psych',     pillar: 'medical', photo: 'assets/team/psych.jpg' }
-];
+].filter(function (item) { return !IOS_APP || item.pillar !== 'medical'; });
 
 /*
  * مشهد مرسوم لكل تخصص — بدل شخصية بلا ملامح، كل بطاقة بتوري
@@ -26583,6 +28102,9 @@ function setOrbitToProviders(providers) {
    * قبل كده، خمس مشاهد بتغطي كل التخصصات أصدق من عرض متخصص
    * أو اتنين وكأنهم "الفريق الكامل".
    */
+  if (providers && window.adamIosHidesProvider) {
+    providers = providers.filter(function (p) { return !window.adamIosHidesProvider(providerSpecialties(p)); });
+  }
   if (!providers || providers.length < ORBIT_REAL_TEAM_MIN) return false;
   orbitItems = providers.slice(0, 8).map(providerToOrbitItem);
   orbitIndex = 0;
@@ -26721,7 +28243,7 @@ document.getElementById('signup-btn').addEventListener('click', async function (
 
 const CHECK_ICON = '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 17 20 6"></polyline></svg>';
 
-function renderChoiceRows(container, keys, iconMap, labelFn, currentValue, onPick) {
+function renderChoiceRows(container, keys, iconMap, labelFn, currentValue, onPick, opts) {
   if (!container) return;
   container.innerHTML = '';
   keys.forEach(function (key) {
@@ -26754,6 +28276,9 @@ function renderChoiceRows(container, keys, iconMap, labelFn, currentValue, onPic
     });
     container.appendChild(row);
   });
+
+  /* opts.grid: نفس القايمة بشكل مربعات آدم المتساوية */
+  if (opts && opts.grid) applyOnbGrid(container, keys.length);
 }
 
 /* دائرة اختيار — بنفس فكرة دائرة أيام الأسبوع: حلقة من أيقونات دائرية
@@ -26803,8 +28328,8 @@ function renderChoiceDial(ringId, centerId, keys, iconMap, labelFn, currentValue
 const GENDER_KEYS = ['male', 'female'];
 
 const GENDER_ICONS = {
-  male: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="14" r="6"></circle><line x1="14.5" y1="9.5" x2="20" y2="4"></line><polyline points="14 4 20 4 20 10"></polyline></svg>',
-  female: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"></circle><line x1="12" y1="15" x2="12" y2="21"></line><line x1="9" y1="18" x2="15" y2="18"></line></svg>'
+  male: piTag('male'),
+  female: piTag('female')
 };
 
 function genderName(key) {
@@ -26847,11 +28372,11 @@ function fillGenderSelect() {
 const WORK_NATURE_KEYS = ['desk', 'physical', 'shift', 'student', 'other'];
 
 const WORK_NATURE_ICONS = {
-  desk: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="12" rx="2"></rect><path d="M8 7V5.5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2V7"></path><line x1="3" y1="13" x2="21" y2="13"></line></svg>',
-  physical: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4"></path><path d="M13 7l-7.5 7.5a1.8 1.8 0 0 0 0 2.5v0a1.8 1.8 0 0 0 2.5 0L15.5 9.5"></path><path d="M16.5 4.5l3 3"></path><line x1="4" y1="20" x2="7" y2="17"></line></svg>',
-  shift: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.5 2"></path></svg>',
-  student: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5L12 4l9.5 4.5L12 13z"></path><path d="M6 10.5v4.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4.5"></path></svg>',
-  other: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.4"></circle><circle cx="12" cy="12" r="1.4"></circle><circle cx="18.5" cy="12" r="1.4"></circle></svg>'
+  desk: onbTag(ONB_ART.work.desk),
+  physical: onbTag(ONB_ART.work.physical),
+  shift: onbTag(ONB_ART.work.shift),
+  student: onbTag(ONB_ART.work.student),
+  other: onbTag(ONB_ART.work.other)
 };
 
 function workNatureName(key) {
@@ -26862,7 +28387,7 @@ function renderWorkNatureRows() {
   renderChoiceRows(obWorkNatureRows, WORK_NATURE_KEYS, WORK_NATURE_ICONS, workNatureName, obWorkNature.value, function (key) {
     obWorkNature.value = key;
     renderWorkNatureRows();
-  });
+  }, { grid: true });
 }
 
 function fillWorkNatureSelect() {
@@ -26897,8 +28422,9 @@ const TRAINING_DAYS_ICONS = TRAINING_DAYS_KEYS.reduce(function (map, key) {
   return map;
 }, {});
 
+/* أطباق فيها أكل حقيقي بدل الرقم — والرقم باقي fallback لو الصورة مش موجودة */
 const MEALS_PER_DAY_ICONS = MEALS_PER_DAY_KEYS.reduce(function (map, key) {
-  map[key] = numChoiceIcon(key);
+  map[key] = ONB_ART.meals[key] ? onbTag(ONB_ART.meals[key]) : numChoiceIcon(key);
   return map;
 }, {});
 
@@ -26909,10 +28435,10 @@ const MEALS_PER_DAY_ICONS = MEALS_PER_DAY_KEYS.reduce(function (map, key) {
 const SLEEP_QUALITY_KEYS = ['solid', 'broken', 'short', 'shifts'];
 
 const SLEEP_QUALITY_ICONS = {
-  solid:  'sleep_solid',
-  broken: 'sleep_broken',
-  short:  'sleep_short',
-  shifts: 'sleep_shifts'
+  solid:  onbTag(ONB_ART.sleep.solid),
+  broken: onbTag(ONB_ART.sleep.broken),
+  short:  onbTag(ONB_ART.sleep.short),
+  shifts: onbTag(ONB_ART.sleep.shifts)
 };
 
 /*
@@ -26929,22 +28455,27 @@ function sleepBlocksName(key) { return t('sleep_b_' + key); }
 function renderSleepHoursRows() {
   if (!obSleepHoursRows) return;
   const icons = {};
-  SLEEP_HOURS_KEYS.forEach(function (k) { icons[k] = 'sleep_short'; });
+  SLEEP_HOURS_KEYS.forEach(function (k) {
+    icons[k] = ONB_ART.sleepHours[k] ? onbTag(ONB_ART.sleepHours[k]) : piTag('sleep_short');
+  });
   renderChoiceRows(obSleepHoursRows, SLEEP_HOURS_KEYS, icons, sleepHoursName, obSleepHours.value, function (key) {
     obSleepHours.value = key;
     renderSleepHoursRows();
     updateObProgress();
-  });
+  }, { grid: true });
 }
 
 function renderSleepBlocksRows() {
   if (!obSleepBlocksRows) return;
-  const icons = { '1': 'sleep_solid', '2': 'sleep_broken', '3plus': 'sleep_shifts' };
+  const icons = {};
+  SLEEP_BLOCKS_KEYS.forEach(function (k) {
+    icons[k] = ONB_ART.sleepBlocks[k] ? onbTag(ONB_ART.sleepBlocks[k]) : piTag('sleep_broken');
+  });
   renderChoiceRows(obSleepBlocksRows, SLEEP_BLOCKS_KEYS, icons, sleepBlocksName, obSleepBlocks.value, function (key) {
     obSleepBlocks.value = key;
     renderSleepBlocksRows();
     updateObProgress();
-  });
+  }, { grid: true });
 }
 
 function fillSleepExtraSelects() {
@@ -26976,7 +28507,7 @@ function renderSleepQualityRows() {
     obSleepQuality.value = key;
     renderSleepQualityRows();
     updateObProgress();
-  });
+  }, { grid: true });
 }
 
 function fillSleepQualitySelect() {
@@ -27033,7 +28564,7 @@ function renderMealsPerDayRows() {
   renderChoiceRows(obMealsPerDayRows, MEALS_PER_DAY_KEYS, MEALS_PER_DAY_ICONS, mealsPerDayName, obMealsPerDay.value, function (key) {
     obMealsPerDay.value = key;
     renderMealsPerDayRows();
-  });
+  }, { grid: true });
 }
 
 function fillMealsPerDaySelect() {
@@ -27116,11 +28647,11 @@ function calcAge(day, month, year) {
 const ACTIVITY_LEVELS = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
 
 const ACTIVITY_ICONS = {
-  sedentary: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"></path><rect x="3" y="11" width="18" height="6" rx="2"></rect><line x1="5" y1="17" x2="5" y2="20"></line><line x1="19" y1="17" x2="19" y2="20"></line></svg>',
-  light: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="4.5" r="1.8"></circle><path d="M12 7 L9.5 12.5 L12.5 14.5 L11 20"></path><path d="M12.5 14.5 L16 17.5"></path><path d="M9.5 12.5 L6 14.5"></path></svg>',
-  moderate: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="1.8"></circle><path d="M13 7 L8 10 L11 13 L9 20"></path><path d="M11 13 L16 15 L18 12"></path><path d="M8 10 L4 12"></path></svg>',
-  active: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.2" y="9.5" width="3" height="5" rx="1"></rect><rect x="19.8" y="9.5" width="3" height="5" rx="1"></rect><rect x="4.5" y="7.5" width="2.5" height="9" rx="1"></rect><rect x="17" y="7.5" width="2.5" height="9" rx="1"></rect><line x1="7" y1="12" x2="17" y2="12"></line></svg>',
-  very_active: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c1.2 3-2.6 4.2-2.6 7.8a2.8 2.8 0 0 0 5.6 0c0-.9-.6-1.7-.6-2.6 1.8 1 2.8 2.8 2.8 4.6a4.8 4.8 0 0 1-9.6 0c0-3.8 2.8-5.8 4.4-9.8z"></path></svg>'
+  sedentary: onbTag(ONB_ART.act.sedentary),
+  light: onbTag(ONB_ART.act.light),
+  moderate: onbTag(ONB_ART.act.moderate),
+  active: onbTag(ONB_ART.act.active),
+  very_active: onbTag(ONB_ART.act.very_active)
 };
 
 function activityName(key) {
@@ -27128,10 +28659,10 @@ function activityName(key) {
 }
 
 function renderActivityTiles() {
-  renderChoiceDial('activity-ring', 'activity-center', ACTIVITY_LEVELS, ACTIVITY_ICONS, activityName, obActivity.value, t('pick_activity'), function (key) {
+  renderChoiceRows(obActivityRows, ACTIVITY_LEVELS, ACTIVITY_ICONS, activityName, obActivity.value, function (key) {
     obActivity.value = key;
     renderActivityTiles();
-  });
+  }, { grid: true });
 }
 
 function fillActivitySelect() {
@@ -27156,11 +28687,11 @@ function fillActivitySelect() {
 const GOAL_KEYS = ['lose_weight', 'build_muscle', 'general_fitness', 'performance', 'rehab_recovery'];
 
 const GOAL_ICONS = {
-  lose_weight: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6 6 4-4 8 8"></path><path d="M15 16h6v-6"></path></svg>',
-  build_muscle: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-3 1.5-5 4-6"></path><path d="M8 10c0-2.5 2-4.5 4.5-4.5S17 7.5 17 10c0 1-.3 1.9-.9 2.6"></path><circle cx="17.5" cy="13" r="2.3"></circle></svg>',
-  general_fitness: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-8.3C1.4 8.4 2.7 5 6 4.6c2-.3 3.6.8 4.3 2.2.7-1.4 2.3-2.5 4.3-2.2 3.3.4 4.6 3.8 3 7.1C19 15.6 12 20 12 20z"></path></svg>',
-  performance: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z"></path><path d="M5 5H3.2v1.8a3.8 3.8 0 0 0 3.8 3.8"></path><path d="M19 5h1.8v1.8A3.8 3.8 0 0 1 17 10.6"></path><line x1="12" y1="13" x2="12" y2="17"></line><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="17" x2="12" y2="20"></line></svg>',
-  rehab_recovery: '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>'
+  lose_weight: piTag('goal-lose-weight'),
+  build_muscle: piTag('arm'),
+  general_fitness: piTag('heart'),
+  performance: piTag('trophy'),
+  rehab_recovery: piTag('goal-rehab-recovery')
 };
 
 function goalName(key) {
@@ -27443,7 +28974,7 @@ function renderChosenSports() {
   });
 }
 
-const FOCUS_KEYS = ['training', 'nutrition', 'rehab', 'medical'];
+const FOCUS_KEYS = IOS_APP ? ['training', 'nutrition', 'rehab'] : ['training', 'nutrition', 'rehab', 'medical'];
 
 function focusName(key) {
   return t('focus_' + key);
@@ -27743,7 +29274,10 @@ function renderBodyTypes() {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'body-type' + (active ? ' active' : '');
-    card.innerHTML = bodyTypeArt(type.w, active)
+    const art = ONB_ART.body[type.id];
+    card.innerHTML = (art
+        ? '<img class="body-art" src="' + onbArtUrl(art) + '" alt="" loading="lazy" decoding="async">'
+        : bodyTypeArt(type.w, active))
       + '<span class="body-type-name">' + t(type.labelKey) + '</span>'
       + '<span class="body-type-note">' + t(type.noteKey) + '</span>';
     card.addEventListener('click', function () {
@@ -27903,7 +29437,7 @@ function obCheckStep(n) {
   }
   if (n === 4 && (!obActivity.value || !obGoal.value)) {
     msg('ob_step_need_sport');
-    scrollToFirstMissing([[obActivity.value, document.getElementById('activity-dial')], [obGoal.value, document.getElementById('goal-ring')]]);
+    scrollToFirstMissing([[obActivity.value, document.getElementById('ob-activity-rows')], [obGoal.value, document.getElementById('goal-ring')]]);
     return false;
   }
   onboardingMessage.textContent = '';
@@ -27970,7 +29504,7 @@ function prefillOnboarding(data) {
   const srcOther = document.getElementById('ob-source-other');
   if (srcOther) srcOther.value = (data && data.heardFromNote) || '';
   renderSourceRow();
-  loadReferrerOptions().then(renderReferrerRow);
+  loadReferrerChosen(obReferrer).then(renderReferrerRow);
   obDobDay.value = (data && data.dob && data.dob.day) || '';
   obDobMonth.value = (data && data.dob && data.dob.month) || '';
   obDobYear.value = (data && data.dob && data.dob.year) || '';
@@ -28039,6 +29573,7 @@ function prefillOnboarding(data) {
   obPainNote.classList.toggle('hidden', !obPainFlag.checked);
 
   resetObPhoto(data && data.photo);
+  mountFieldArt();
 
   onboardingMessage.textContent = '';
 }
@@ -28128,7 +29663,7 @@ document.getElementById('ob-next-btn').addEventListener('click', async function 
       [dobDay && dobMonth && dobYear, obDobDay],
       [weight, obWeight],
       [height, obHeight],
-      [activity, document.getElementById('activity-dial')],
+      [activity, document.getElementById('ob-activity-rows')],
       [goal, document.getElementById('goal-ring')]
     ]);
     return;
@@ -28194,6 +29729,8 @@ document.getElementById('ob-next-btn').addEventListener('click', async function 
       painFlag: obPainFlag.checked,
       painNote: obPainFlag.checked ? obPainNote.value.trim() : '',
       healthConsentAt: obHealthConsentPrev || new Date().toISOString(),
+      /* موافقة الشروط والخصوصية من شاشة «حساب جديد» (adam-consent.js) */
+      ...(function () { const c = window.__adamConsent && window.__adamConsent.get(); return c ? { termsConsentAt: c.at, termsVersion: c.v } : {}; })(),
       photo: obPickedImage
     };
     // تجربة مجانية 30 يوم — بس لحساب اتعمل لوحده من صفحة التعريف
@@ -28383,8 +29920,19 @@ const HEALTH_ICON_KEYS = {
 };
 
 /* بنستعمل المفتاح لو عرفناه، وإلا بنرجع لأيقونة عامة */
-function healthIconEl(item, cls) {
+function healthIconEl(item, cls, photo) {
   const key = (item && (item.key || item.id)) || '';
+  /* photo=true في الـonboarding بس: صورة آدم مكان أيقونة الحالة */
+  if (photo && ONB_ART.cond[key]) {
+    const img = document.createElement('img');
+    img.className = 'onb-art';
+    img.src = onbArtUrl(ONB_ART.cond[key]);
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.setAttribute('aria-hidden', 'true');
+    return img;
+  }
   return iconSvg(HEALTH_ICON_KEYS[key] || 'pulse', cls || 'ui-icon');
 }
 
@@ -28424,7 +29972,7 @@ function renderHealthChips() {
 
     const icon = document.createElement('span');
     icon.className = 'hc-icon';
-    icon.appendChild(healthIconEl(Object.assign({ key: key }, item)));
+    icon.appendChild(healthIconEl(Object.assign({ key: key }, item), 'ui-icon', true));
     chip.appendChild(icon);
 
     const label = document.createElement('span');
@@ -28441,6 +29989,8 @@ function renderHealthChips() {
 
     box.appendChild(chip);
   });
+
+  applyOnbGrid(box, box.children.length);
 }
 
 function renderPregnancyBox() {
@@ -28909,7 +30459,7 @@ const SOURCE_ICONS = {
   tiktok:    'tiktok',
   whatsapp:  'whatsapp',
   youtube:   'youtube',
-  google:    'search',
+  google:    'google',
   friend:    'friend',
   gym:       'training',
   other:     'sparkle'
@@ -28929,14 +30479,13 @@ function renderSourceRow() {
   SOURCE_KEYS.forEach(function (key) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'src-chip' + (obSource === key ? ' selected' : '');
+    chip.className = 'onb-tile' + (obSource === key ? ' active' : '');
     chip.setAttribute('data-key', key);
-    const icon = document.createElement('span');
-    icon.className = 'src-chip-icon';
-    icon.appendChild(iconSvg(SOURCE_ICONS[key] || 'sparkle', 'ui-icon'));
+    /* الشعار الرسمي بلونه — من غير حلقة ليموني */
+    chip.appendChild(brandIconEl(key));
     const label = document.createElement('span');
+    label.className = 'onb-name';
     label.textContent = sourceName(key);
-    chip.appendChild(icon);
     chip.appendChild(label);
     chip.addEventListener('click', function () {
       obSource = (obSource === key) ? '' : key;
@@ -28945,21 +30494,87 @@ function renderSourceRow() {
     });
     row.appendChild(chip);
   });
+  applyOnbGrid(row, SOURCE_KEYS.length);
   if (other) other.classList.toggle('hidden', obSource !== 'other');
 }
 
 let obReferrer = '';
 let refProviders = [];
+let refChosen = null;
+let refSearchSeq = 0;
 
-async function loadReferrerOptions() {
-  if (refProviders.length) return refProviders;
+/*
+ * «من رشّح لك» — بحث بالاسم بدل تحميل كل المتخصصين.
+ * بنقرا الكارت العام (providerPublic) بس: هو اللي فيه الاسم والصورة
+ * والتخصصات، ومقروء لغير المسجلين، ومفهوش أي بيانات دفع.
+ * النتيجة: متخصصين حقيقيين بس (لهم اسم وتخصص)، ومن غير تكرار.
+ */
+function refProviderFromDoc(item) {
+  return Object.assign({ email: item.id }, item.data());
+}
+
+function refIsReal(p) {
+  if (!p || !p.name) return false;
+  if (!providerSpecialties(p).length) return false;
+  try { if (hideTestProviderFromMe(p)) return false; } catch (e) { /* تجاهل */ }
+  return true;
+}
+
+function refDedupe(list) {
+  const seen = {};
+  const out = [];
+  list.forEach(function (p) {
+    let key = '';
+    try { key = mailBase(p.email || ''); } catch (e) { key = String(p.email || '').toLowerCase(); }
+    if (!key) key = String(p.name || '').toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    out.push(p);
+  });
+  return out;
+}
+
+async function searchReferrerProviders(term) {
+  const q = String(term || '').trim();
+  if (q.length < 2) return [];
+  let list = [];
   try {
-    const snapshot = await getDocs(collection(db, 'providers'));
-    refProviders = snapshot.docs.map(providerFromDoc);
+    const snapshot = await getDocs(query(
+      collection(db, 'providerPublic'),
+      where('name', '>=', q),
+      where('name', '<=', q + '\uf8ff'),
+      orderBy('name'),
+      limit(8)
+    ));
+    list = snapshot.docs.map(refProviderFromDoc);
   } catch (error) {
-    refProviders = [];
+    list = [];
   }
-  return refProviders;
+  /* لو البحث الحرفي ملقاش حاجة (حالة الأحرف)، دورة واحدة على الكارت العام
+     كله — صغير بطبيعته — بمقارنة مش بتفرّق بين الكابيتال والسمول */
+  if (!list.length) {
+    try {
+      const snapshot = await getDocs(query(collection(db, 'providerPublic'), limit(100)));
+      const low = q.toLowerCase();
+      list = snapshot.docs.map(refProviderFromDoc).filter(function (p) {
+        return String(p.name || '').toLowerCase().indexOf(low) !== -1;
+      });
+    } catch (error) {
+      list = [];
+    }
+  }
+  return refDedupe(list.filter(refIsReal)).slice(0, 8);
+}
+
+/* المتخصص اللي اترشّح قبل كده: بنجيب كارت واحد بالـid بدل ما نحمّل الكل */
+async function loadReferrerChosen(email) {
+  if (!email) { refChosen = null; return; }
+  try {
+    const snap = await getDoc(doc(db, 'providerPublic', email));
+    refChosen = snap.exists() ? Object.assign({ email: snap.id }, snap.data()) : { email: email, name: email };
+  } catch (error) {
+    refChosen = { email: email, name: email };
+  }
 }
 
 function renderReferrerRow() {
@@ -28968,38 +30583,61 @@ function renderReferrerRow() {
   const search = document.getElementById('ob-ref-search');
   if (!row || !picked) return;
 
-  const term = ((search && search.value) || '').trim().toLowerCase();
+  const term = ((search && search.value) || '').trim();
   row.innerHTML = '';
 
-  const matches = refProviders.filter(function (provider) {
-    if (!term) return true;
-    return String(provider.name || '').toLowerCase().indexOf(term) !== -1;
-  }).slice(0, 12);
+  const matches = term.length < 2 ? [] : refProviders;
 
-  matches.forEach(function (provider) {
+  /* الأسماء الأولى بتتكرر (محمد / محمد) — لو اتكرر الاسم المختصر بنضيف
+     الجزء التاني عشان الاختيار يبان مين مين */
+  const baseLabels = matches.map(function (p) { return providerShortName(p); });
+  const labelCount = {};
+  baseLabels.forEach(function (l) { labelCount[l] = (labelCount[l] || 0) + 1; });
+
+  matches.forEach(function (provider, idx) {
     const pick = document.createElement('button');
     pick.type = 'button';
     pick.className = 'avatar-pick ref-pick' + (obReferrer === provider.email ? ' selected' : '');
     pick.appendChild(providerAvatar(provider));
     const name = document.createElement('span');
     name.className = 'ap-name';
-    name.textContent = providerShortName(provider);
+    let label = baseLabels[idx];
+    if (labelCount[label] > 1) {
+      const parts = nameParts(provider && provider.name);
+      label = parts.slice(0, 2).join(' ') || label;
+    }
+    name.textContent = label;
     pick.appendChild(name);
     pick.addEventListener('click', function () {
       const key = provider.email || provider.id || '';
       obReferrer = (obReferrer === key) ? '' : key;
+      refChosen = obReferrer ? provider : null;
       renderReferrerRow();
     });
     row.appendChild(pick);
   });
 
-  const chosen = refProviders.filter(function (p) { return p.email === obReferrer; })[0];
+  const chosen = refProviders.filter(function (p) { return p.email === obReferrer; })[0]
+    || (refChosen && refChosen.email === obReferrer ? refChosen : null);
   picked.classList.toggle('hidden', !chosen);
   picked.textContent = chosen ? fill('ob_ref_picked', { name: chosen.name || chosen.email }) : '';
 }
 
 const obRefSearch = document.getElementById('ob-ref-search');
-if (obRefSearch) obRefSearch.addEventListener('input', renderReferrerRow);
+let refSearchTimer = 0;
+if (obRefSearch) {
+  obRefSearch.addEventListener('input', function () {
+    clearTimeout(refSearchTimer);
+    const seq = ++refSearchSeq;
+    refSearchTimer = setTimeout(function () {
+      searchReferrerProviders(obRefSearch.value).then(function (list) {
+        if (seq !== refSearchSeq) return;   /* رد قديم اتأخر — منكتبوش فوق الأحدث */
+        refProviders = list;
+        renderReferrerRow();
+      });
+    }, 250);
+  });
+}
 
 
 /* ---------- شاشة المدرب: كارت الحالة والبوابة الطبية ---------- */
@@ -29463,6 +31101,15 @@ function starsDisplayMarkup(avg, count, starsOnly) {
 
 /* ============================ الاشتراكات والأسعار ============================ */
 
+/* صاحب المنصة من الـauth مباشرة — متاح قبل ما بيانات المتخصص تتحمّل،
+   عشان الحارس مايقفلش اللوحة على آدم في أول لحظة بعد الرفع. */
+function isOwnerEmailNow() {
+  try {
+    const email = String((auth && auth.currentUser && auth.currentUser.email) || '').toLowerCase();
+    return !!email && email === String(COACH_EMAIL || '').toLowerCase();
+  } catch (e) { return false; }
+}
+
 function isLegacyCoachAccount() {
   return !!currentProviderEmail && currentProviderEmail.toLowerCase() === COACH_EMAIL.toLowerCase();
 }
@@ -29474,6 +31121,24 @@ function isLegacyCoachAccount() {
  * أي حد يمنح نفسه الصلاحية دي — بس صاحب المنصة أو عضو إداري موجود
  * فعلاً يقدر يحطها لغيره
  */
+/* حسابات التجربة (اسم يبدأ بـ TEST أو Audit أو تجربة) لا تظهر للمستخدمين الحقيقيين في قوائم المتخصصين.
+   يراها المدير، وحسابات التجربة من نفس البريد (مثل name+client يرى name+physio) */
+function isTestProviderName(name) {
+  /* الكلمة تبدأ عند حد: بداية الاسم أو مسافة أو رقم أو _ . -
+     كده T2TEST بتتمسك (قبلها رقم 2) لكن Contest وLatest لأ */
+  return /(^|[\s\d_.\-])(test|audit|تجرب)/i.test(String(name || ''));
+}
+function mailBase(email) {
+  const e = String(email || '').toLowerCase(); const at = e.indexOf('@');
+  return at < 0 ? e : e.slice(0, at).split('+')[0] + e.slice(at);
+}
+function hideTestProviderFromMe(p) {
+  if (!p || !isTestProviderName(p.name)) return false;
+  try { if (isFullAdminAccount()) return false; } catch (e) { /* تجاهل */ }
+  const me = (auth && auth.currentUser && auth.currentUser.email) || '';
+  return !(me && mailBase(me) === mailBase(p.email));
+}
+
 function isFullAdminAccount() {
   if (coachPreviewOn) return false;
   return isLegacyCoachAccount() || !!(currentProviderData && currentProviderData.isAdminTeam);
@@ -29502,7 +31167,7 @@ let paymentSettings = null;
 
 async function fetchPlans() {
   try {
-    const snapshot = await getDocs(collection(db, 'plans'));
+    const snapshot = await getDocsCached('plans');
     cachedPlans = snapshot.docs
       .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
       /* مخطط موسمي اتحفظ هنا بالغلط في نسخة قديمة — مش باقة اشتراك */
@@ -29522,6 +31187,23 @@ async function fetchPaymentSettings() {
     paymentSettings = null;
   }
   return paymentSettings;
+}
+
+/* بيانات البنك في مستند منفصل مقروء للمالك بس */
+let paymentPrivateSettings = null;
+/* لو القراءة فشلت (صلاحية أو شبكة) مش بنعتبر إن مفيش بيانات —
+   عشان الحفظ مايمسحش اللي محفوظ. */
+let paymentPrivateOk = false;
+async function fetchPaymentPrivate() {
+  try {
+    const docSnap = await getDoc(doc(db, 'settings', 'paymentPrivate'));
+    paymentPrivateSettings = docSnap.exists() ? docSnap.data() : null;
+    paymentPrivateOk = true;
+  } catch (error) {
+    paymentPrivateSettings = null;
+    paymentPrivateOk = false;
+  }
+  return paymentPrivateSettings;
 }
 
 function planName(plan) {
@@ -29576,10 +31258,11 @@ function fillPlanDurationSelect(select, selectedMonths) {
 
 function paymentInstructionLines() {
   const lines = [];
+  /* بيانات البنك مابتظهرش للعميل خالص — مكانها مستند settings/paymentPrivate
+     اللي بيتقري للمالك بس (قاعدة Firestore). العميل بيشوف فودافون كاش وإنستاباي. */
   if (paymentSettings) {
     if (paymentSettings.vodafoneNumber) lines.push(t('payment_method_vodafone') + ': ' + paymentSettings.vodafoneNumber);
     if (paymentSettings.instapayHandle) lines.push(t('payment_method_instapay') + ': ' + paymentSettings.instapayHandle);
-    if (paymentSettings.bankDetails) lines.push(t('payment_method_bank') + ': ' + paymentSettings.bankDetails);
   }
   return lines;
 }
@@ -29674,8 +31357,7 @@ function buildPlanCard(plan, allowSubmit, targetEmail, onSubmitted, submitFn) {
     const methodSelect = document.createElement('select');
     [
       ['vodafone_cash', 'payment_method_vodafone'],
-      ['instapay', 'payment_method_instapay'],
-      ['bank_transfer', 'payment_method_bank']
+      ['instapay', 'payment_method_instapay']
     ].forEach(function (pair) {
       const option = document.createElement('option');
       option.value = pair[0];
@@ -30050,7 +31732,7 @@ function startChatListener(th) {
   if (!th) return;
   const opened = th;
   try {
-    chatUnsub = onSnapshot(query(chatMsgsRef(th), orderBy('createdAt')), function (snapshot) {
+    chatUnsub = onSnapshot(query(chatMsgsRef(th), orderBy('createdAt'), limitToLast(CHAT_PAGE)), function (snapshot) {
       if (chatThread !== opened) return;
       const messages = snapshot.docs.map(function (item) { return item.data(); })
         .sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
@@ -30181,6 +31863,117 @@ function openChatThread(email, returnScreen, name) {
    هو بتاع مين قبل ما يرد — فحد تاني ما يقدرش يستهلك الحصة
    ============================================================ */
 
+/* ============================================================
+   موافقة صريحة قبل إرسال أي بيانات إلى Gemini (قاعدة أبل 5.1.2(i)
+   وسياسة الخصوصية). تُطلب مرة واحدة لكل حساب على كل جهاز.
+   الرفض يوقف الإرسال فقط، ولا يغيّر أي شيء آخر.
+   ============================================================ */
+const AI_CONSENT_PREFIX = 'adam-ai-consent-v1:';
+let aiConsentDeclinedThisVisit = false;
+let aiConsentOpen = null;
+
+function aiConsentKey() {
+  const u = auth && auth.currentUser;
+  return AI_CONSENT_PREFIX + ((u && (u.email || u.uid)) || 'guest');
+}
+
+function aiConsentGiven() {
+  try { return localStorage.getItem(aiConsentKey()) === 'yes'; } catch (e) { return false; }
+}
+
+function aiConsentTexts() {
+  const ar = lang !== 'en';
+  return ar ? {
+    title: 'استخدام الذكاء الاصطناعي',
+    body: 'بعض أدوات ADAM تستعين بنموذج Gemini من Google. قبل أن نرسل إليه أي بيانات نحتاج موافقتك:',
+    items: [
+      'المساعد في المحادثة: نص رسالتك واسمك الأول وهدفك ورياضتك وأيام تمرينك.',
+      'قراءة ورقة InBody وتحليلها: صورة الورقة والأرقام مع العمر والجنس والهدف، دون الاسم أو البريد.',
+      'مستشار البرامج للمتخصص: بيانات العميل الصحية والتدريبية، دون اسم أو بريد أو هاتف أو صورة.'
+    ],
+    note: 'لا نرسل بيانات الساعة وتطبيقات الصحة، والاقتراحات يراجعها فريقك. يمكنك إيقاف المساعد في أي وقت من ملفك.',
+    privacy: 'التفاصيل في سياسة الخصوصية',
+    yes: 'أوافق',
+    no: 'ليس الآن'
+  } : {
+    title: 'Using AI',
+    body: 'Some ADAM tools use Google’s Gemini model. Before we send it any data, we need your permission:',
+    items: [
+      'Chat assistant: your message text, first name, goal, sport and training days.',
+      'InBody sheet reading and analysis: the sheet photo and numbers with age, sex and goal, without name or email.',
+      'Specialist program advisor: the client’s health and training data, without name, email, phone or photo.'
+    ],
+    note: 'We never send watch or health-app data, and your team reviews every suggestion. You can turn the assistant off any time in your profile.',
+    privacy: 'Details in the privacy policy',
+    yes: 'I agree',
+    no: 'Not now'
+  };
+}
+
+/* يرجّع true إذا وافق المستخدم (الآن أو من قبل). force: اسأل حتى لو رفض في هذه الزيارة */
+function askAiConsent(force) {
+  if (aiConsentGiven()) return Promise.resolve(true);
+  if (aiConsentDeclinedThisVisit && !force) return Promise.resolve(false);
+  if (aiConsentOpen) return aiConsentOpen;
+  aiConsentOpen = new Promise(function (resolve) {
+    const tx = aiConsentTexts();
+    const wrap = document.createElement('div');
+    wrap.className = 'ai-consent-wrap';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(3,8,16,.72);display:flex;align-items:flex-end;justify-content:center;padding:16px';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:100%;max-width:460px;background:#0f1a2b;color:#eef3f9;border:1px solid #23324a;border-radius:18px;padding:20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:85vh;overflow:auto';
+    box.dir = lang === 'en' ? 'ltr' : 'rtl';
+    const h = document.createElement('h3');
+    h.id = 'ai-consent-title';
+    h.textContent = tx.title;
+    h.style.cssText = 'margin:0 0 8px;font-size:19px;letter-spacing:normal;color:#eef3f9';
+    wrap.setAttribute('aria-labelledby', 'ai-consent-title');
+    const p = document.createElement('p');
+    p.textContent = tx.body;
+    p.style.cssText = 'margin:0 0 8px;font-size:14px;line-height:1.7;color:#c9d4e3';
+    const ul = document.createElement('ul');
+    ul.style.cssText = 'margin:0 0 8px;padding-inline-start:20px;font-size:13.5px;line-height:1.7;color:#c9d4e3';
+    tx.items.forEach(function (it) { const li = document.createElement('li'); li.textContent = it; ul.appendChild(li); });
+    const note = document.createElement('p');
+    note.textContent = tx.note;
+    note.style.cssText = 'margin:0 0 6px;font-size:13px;line-height:1.7;color:#9fb0c6';
+    const link = document.createElement('a');
+    link.href = 'privacy.html#' + (lang === 'en' ? 'en-ai' : 'ar-ai');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = tx.privacy;
+    link.style.cssText = 'display:inline-block;margin-bottom:14px;font-size:13px;color:#22c55e';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:10px';
+    const yes = document.createElement('button');
+    yes.type = 'button';
+    yes.textContent = tx.yes;
+    yes.style.cssText = 'flex:1;margin:0';
+    const no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'secondary';
+    no.textContent = tx.no;
+    no.style.cssText = 'flex:1;margin:0';
+    row.append(yes, no);
+    box.append(h, p, ul, note, link, row);
+    wrap.appendChild(box);
+    function done(ok) {
+      if (ok) { try { localStorage.setItem(aiConsentKey(), 'yes'); } catch (e) { /* تصفح خاص */ } }
+      else aiConsentDeclinedThisVisit = true;
+      wrap.remove();
+      aiConsentOpen = null;
+      resolve(ok);
+    }
+    yes.addEventListener('click', function () { done(true); });
+    no.addEventListener('click', function () { done(false); });
+    document.body.appendChild(wrap);
+    yes.focus();
+  });
+  return aiConsentOpen;
+}
+
 let aiReplyPending = false;
 /*
  * الرسايل اللي العميل بعتها والمساعد لسه بيرد على اللي قبلها.
@@ -30228,6 +32021,10 @@ function aiTyping(on) {
 function requestAiReply(text) {
   if (!aiChatEnabled()) return;
   if (chatViewerIsCoach()) return;
+  if (!aiConsentGiven()) {
+    askAiConsent().then(function (ok) { if (ok) requestAiReply(text); });
+    return;
+  }
   aiQueue.push(text);
   if (aiReplyPending) return;
   runAiQueue();
@@ -31115,6 +32912,7 @@ const accessResultBox = document.getElementById('access-result-box');
 const accessMessage = document.getElementById('access-message');
 
 document.getElementById('open-admin-panel-btn').addEventListener('click', function () {
+  if (!isFullAdminAccount()) return;
   showScreen(adminPanelScreen);
   renderAdminTabs();
   loadAdminPanel();
@@ -31153,7 +32951,7 @@ async function refreshPendingSpecsBadge() {
   pendingSpecsBadge.textContent = '';
   if (!isFullAdminAccount()) return;
   try {
-    const snapshot = await getDocs(collection(db, 'providers'));
+    const snapshot = await getDocsCached('providers');
     let pending = 0;
     snapshot.forEach(function (item) {
       pending += providerPendingSpecialties(item.data()).length;
@@ -31396,7 +33194,17 @@ async function loadAdminPanel() {
   const settingsBank = document.getElementById('settings-bank');
   settingsVodafone.value = (paymentSettings && paymentSettings.vodafoneNumber) || '';
   settingsInstapay.value = (paymentSettings && paymentSettings.instapayHandle) || '';
-  settingsBank.value = (paymentSettings && paymentSettings.bankDetails) || '';
+  await fetchPaymentPrivate();
+  if (paymentPrivateOk) {
+    settingsBank.value = (paymentPrivateSettings && paymentPrivateSettings.bankDetails) || '';
+    settingsBank.disabled = false;
+    settingsBank.placeholder = '';
+  } else {
+    /* مقفول بدل ما يبان فاضي ونكتب فوقه سلسلة فاضية */
+    settingsBank.value = '';
+    settingsBank.disabled = true;
+    settingsBank.placeholder = t('payment_bank_locked');
+  }
   settingsMessage.textContent = '';
 
   const moved = await migrateWelcomeSettings();
@@ -31578,23 +33386,78 @@ document.getElementById('save-welcome-btn').addEventListener('click', async func
 });
 
 document.getElementById('save-settings-btn').addEventListener('click', async function () {
-  settingsMessage.textContent = t('saving');
-  try {
-    await setDoc(doc(db, 'settings', 'payment'), {
-      vodafoneNumber: document.getElementById('settings-vodafone').value.trim(),
-      instapayHandle: document.getElementById('settings-instapay').value.trim(),
-      bankDetails: document.getElementById('settings-bank').value.trim()
-    }, { merge: true });
-    setStatusMessage(settingsMessage, t('saved'), 'success');
-    await fetchPaymentSettings();
-  } catch (error) {
-    settingsMessage.textContent = problemText(error);
+  const vodafoneRaw = document.getElementById('settings-vodafone').value.trim();
+  const instapay = document.getElementById('settings-instapay').value.trim();
+  const bank = document.getElementById('settings-bank').value.trim();
+  /* الرقم ممكن يتكتب +20 أو بمسافات — بننضفه قبل الفحص */
+  const vodafone = vodafoneRaw.replace(/[\s\-()]/g, '').replace(/^\+?20/, '0');
+  /* الفحص على الخانات اللي فيها قيمة بس — المالك ممكن يكون عنده طريقة دفع واحدة */
+  if (vodafone && !/^01\d{9}$/.test(vodafone)) {
+    settingsMessage.textContent = t('payment_bad_vodafone');
+    return;
   }
+  const preview = [
+    vodafone ? (t('payment_method_vodafone') + ': ' + vodafone) : '',
+    instapay ? (t('payment_method_instapay') + ': ' + instapay) : ''
+  ].filter(Boolean).join(' / ');
+  /* تأكيد جوّه الشاشة، مش dialog بيوقف الصفحة */
+  showSettingsConfirm(fill('payment_confirm_preview', { lines: preview || t('no_payment_settings') }), async function () {
+    settingsMessage.textContent = t('saving');
+    try {
+      await setDoc(doc(db, 'settings', 'payment'), {
+        vodafoneNumber: vodafone,
+        instapayHandle: instapay
+      }, { merge: true });
+    } catch (error) {
+      settingsMessage.textContent = problemText(error);
+      return;
+    }
+    /* بيانات البنك في مستند منفصل — ومابنكتبهاش خالص لو قراءته فشلت */
+    if (paymentPrivateOk) {
+      try {
+        await setDoc(doc(db, 'settings', 'paymentPrivate'), { bankDetails: bank }, { merge: true });
+        setStatusMessage(settingsMessage, t('saved'), 'success');
+      } catch (error) {
+        setStatusMessage(settingsMessage, t('payment_bank_failed'), 'error');
+      }
+    } else {
+      setStatusMessage(settingsMessage, t('payment_saved_payment_only'), 'success');
+    }
+    await fetchPaymentSettings();
+    await fetchPaymentPrivate();
+  });
 });
+
+/* تأكيد جوّه الشاشة — بيظهر تحت خانة الحفظ ويختفي لوحده */
+function showSettingsConfirm(text, onYes) {
+  const host = settingsMessage && settingsMessage.parentNode;
+  if (!host) { onYes(); return; }
+  const old = document.getElementById('settings-confirm');
+  if (old) old.remove();
+  const box = document.createElement('div');
+  box.id = 'settings-confirm';
+  box.className = 'settings-confirm';
+  const p = document.createElement('p');
+  p.className = 'or';
+  p.textContent = text;
+  const yes = document.createElement('button');
+  yes.type = 'button';
+  yes.textContent = t('payment_confirm_yes');
+  yes.addEventListener('click', function () { box.remove(); onYes(); });
+  const no = document.createElement('button');
+  no.type = 'button';
+  no.className = 'secondary';
+  no.textContent = t('payment_confirm_no');
+  no.addEventListener('click', function () { box.remove(); });
+  box.appendChild(p);
+  box.appendChild(yes);
+  box.appendChild(no);
+  host.insertBefore(box, settingsMessage.nextSibling);
+}
 
 async function fetchAllPlansForAdmin() {
   try {
-    const snapshot = await getDocs(collection(db, 'plans'));
+    const snapshot = await getDocsCached('plans');
     return snapshot.docs
       .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
       .filter(function (plan) { return !plan.ownerKind; })
@@ -31941,7 +33804,7 @@ async function renderAdminPaymentsList() {
   let pending = [];
   try {
     const clientsSnapshot = await getDocs(collection(db, 'clients'));
-    const providersSnapshot = await getDocs(collection(db, 'providers'));
+    const providersSnapshot = await getDocsCached('providers');
     const pendingClients = clientsSnapshot.docs
       .map(function (item) { return Object.assign({ email: item.id, collectionName: 'clients' }, item.data()); })
       .filter(function (c) { return c.pendingPayment && c.pendingPayment.status === 'submitted'; });
@@ -32833,8 +34696,8 @@ async function loadTeamPicker(prefillTeam) {
   teamBeforeEdit = Object.assign({}, prefillTeam || {});
 
   try {
-    const snapshot = await getDocs(collection(db, 'providers'));
-    teamProviders = snapshot.docs.map(providerFromDoc);
+    const snapshot = await getDocsCached('providers');
+    teamProviders = snapshot.docs.map(providerFromDoc).filter(function (p) { return !hideTestProviderFromMe(p); });
 
     await fetchAllProviderReviews();
 
@@ -32880,6 +34743,7 @@ function renderTeamPicker() {
   Object.keys(SPECIALTIES).forEach(function (specialty) {
     const list = bySpecialty[specialty];
     if (!list || !list.length) return;
+    if (window.adamIosHidesSpec && window.adamIosHidesSpec(specialty)) return;
     shown += list.length;
 
     const section = document.createElement('div');
@@ -33198,6 +35062,8 @@ document.querySelectorAll('#injury-screen .hotspot').forEach(function (node) {
 });
 
 function resetInjuryForm() {
+  /* الشاشة الجديدة بتشيل عناصر النموذج القديم، فبنخرج بدري */
+  if (!injuryDesc || !injuryDesc.isConnected) return;
   selectedInjuryParts = [];
   injuryDesc.value = '';
   injuryScanImage = '';
@@ -33240,6 +35106,7 @@ document.getElementById('injury-scan-remove').addEventListener('click', function
 });
 
 async function loadInjuryHistory() {
+  if (!injuryHistoryList || !injuryHistoryList.isConnected) return;
   injuryHistoryList.innerHTML = '';
   try {
     /* العميل مايقدرش يقرا كل البلاغات — بلاغاته هو بس */
@@ -33253,7 +35120,7 @@ async function loadInjuryHistory() {
       const empty = document.createElement('li');
       empty.textContent = t('no_injury_reports');
       empty.style.flexDirection = 'column';
-      addFig(empty, 'firstaid');
+      addFig(empty, 'adambody');
       injuryHistoryList.appendChild(empty);
       return;
     }
@@ -33349,6 +35216,95 @@ function injuryMapHideLegacy() {
   });
 }
 
+/* ---------- مسار الشاشة الجديدة لوحده ----------
+   قبل كده: showScreen بترسم الشاشة القديمة، وبعدين injuryMapAttach بتحمّل الموديول
+   (import شبكة) وبعدها injuryMapHideLegacy بتخفي بعض العناصر — فالقديمة بتظهر لحظة،
+   ورفع الأشعة/المرفقات/البلاغات السابقة مكانتش بتختفي خالص.
+   دلوقتي: بنخفي القديمة قبل أول رسم، وبعد نجاح تركيب الخريطة بنشيل عناصرها من
+   الصفحة، ولو الموديول فشل بنرجّع القديمة زي ما كانت. */
+var INJURY_LEGACY_SELECTORS = ['.body-maps', '#injury-parts-chips', '#injury-desc', '#injury-submit-btn', 'h2[data-t="injury_title"]', 'p.or', 'label[data-t="injury_desc_label"]', '#injury-scan-label', '#injury-scan-box', '#injury-files-box', '#injury-history-list', 'h3[data-t="injury_history"]', '#injury-message'];
+/* زرار الرجوع بيتشال بعد التركيب بس — عشان لو النت بطيء يبقى فيه مخرج */
+var INJURY_BACK_SELECTOR = ['#injury-back-btn'];
+
+function injuryMapSkeleton(on) {
+  var sk = document.getElementById('injury-map-skeleton');
+  if (!on) { if (sk && sk.parentNode) sk.parentNode.removeChild(sk); return; }
+  if (sk) return;
+  sk = document.createElement('div');
+  sk.id = 'injury-map-skeleton';
+  sk.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+  sk.style.cssText = 'padding:48px 16px;text-align:center;opacity:.75;font-size:15px';
+  sk.textContent = t('injury_map_loading');
+  injuryScreen.insertBefore(sk, injuryScreen.firstChild);
+}
+
+function injuryMapRemoveLegacy() {
+  INJURY_LEGACY_SELECTORS.concat(INJURY_BACK_SELECTOR).forEach(function (sel) {
+    Array.prototype.forEach.call(injuryScreen.querySelectorAll(sel), function (node) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    });
+  });
+}
+
+function injuryMapRestoreLegacy() {
+  INJURY_LEGACY_SELECTORS.forEach(function (sel) {
+    Array.prototype.forEach.call(injuryScreen.querySelectorAll(sel), function (node) {
+      node.hidden = false;
+      node.style.display = '';
+    });
+  });
+}
+
+/* بلاغات العميل السابقة — مكانها بقى جوه الشاشة الجديدة بعد ما شيلنا القديمة.
+   بياناتها من injuryReports زي ما هي، ومحدودة ببلاغات صاحب الحساب. */
+async function injuryHistoryBlockRender() {
+  var host = document.getElementById('injury-history-new');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'injury-history-new';
+    host.style.cssText = 'margin:18px 16px 32px';
+    injuryScreen.appendChild(host);
+  }
+  host.innerHTML = '';
+  if (!clientEmail) return;
+  try {
+    var snap = await getDocs(query(collection(db, 'injuryReports'), where('clientEmail', '==', clientEmail)));
+    var mine = snap.docs
+      .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
+      .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+    if (!mine.length) return;
+    var head = document.createElement('h3');
+    head.textContent = t('injury_history');
+    head.style.cssText = 'font-size:15px;margin:0 0 10px;opacity:.85';
+    host.appendChild(head);
+    mine.slice(0, 10).forEach(function (report) {
+      var row = document.createElement('div');
+      row.className = 'card';
+      row.style.cssText = 'padding:10px 12px;margin-bottom:8px;font-size:14px';
+      var parts = (report.bodyParts || []).map(bodyPartName).filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
+      var when = String(report.createdAt || '').slice(0, 10);
+      var state = report.status === 'requested' ? t('injury_state_requested') : t('injury_state_updated');
+      row.textContent = [parts || '—', when, state].filter(Boolean).join(' · ');
+      host.appendChild(row);
+    });
+  } catch (e) { /* البلاغات مكملة للحالة الأساسية — مش بنوقف الشاشة */ }
+}
+
+/* الباب الوحيد للشاشة: القديمة متترسمش أصلاً */
+function openInjuryScreen(ctx) {
+  injurySquadCtx = ctx || null;
+  /* المسار الجديد مابيرفعش أشعة ولا مرفقات — نضمن إن بلاغ قديم في نفس الجلسة
+     مش هينقل صورته لبلاغ جديد */
+  injuryScanImage = '';
+  if (injuryFilesPicker) injuryFilesPicker.reset();
+  injuryMapHideLegacy();
+  injuryMapSkeleton(true);
+  showScreen(injuryScreen);
+  resetInjuryForm();
+  ensureRegionLabels();
+  injuryHistoryBlockRender();
+}
+
 function injuryMapBack() {
   const backToSquad = !!injurySquadCtx;
   injurySquadCtx = null;
@@ -33402,27 +35358,57 @@ async function injuryMapSubmit(report) {
   resetInjuryForm();
   if (injuryFilesPicker) injuryFilesPicker.reset();
   loadInjuryHistory();
+  injuryHistoryBlockRender();
 }
 
 async function injuryMapLoad() {
   let mod = injuryMapModule;
   if (!mod) {
     try { mod = await import('./injury-map/injury-map.js'); }
-    catch (error) { return; }
+    catch (error) {
+      injuryMapSkeleton(false);
+      injuryMapRestoreLegacy();
+      return;
+    }
     injuryMapModule = mod;
   }
   injuryMapCss();
   injuryMapHideLegacy();
   injuryMapLang = lang;
-  injuryMapInstance = mod.mountInjuryMap(injuryMapHost(), {
-    lang: lang,
-    sex: injuryMapSex(),
-    onBack: injuryMapBack,
-    onSubmit: injuryMapSubmit
-  });
+  try {
+    injuryMapInstance = mod.mountInjuryMap(injuryMapHost(), {
+      lang: lang,
+      sex: injuryMapSex(),
+      onBack: injuryMapBack,
+      onSubmit: injuryMapSubmit
+    });
+  } catch (e) {
+    /* التركيب نفسه فشل: نرجّع القديمة بدل شاشة فاضية */
+    injuryMapInstance = null;
+    injuryMapSkeleton(false);
+    injuryMapRestoreLegacy();
+    return;
+  }
   /* الخريطة ليها كارت خاص بيها، فنشيل كارت الشاشة عشان ما يبقاش كارت جوه كارت
      وعشان قاعدة .card button ما تغيّرش شكل أزرارها */
-  if (injuryMapInstance) { injuryScreen.classList.remove('card'); injuryScreen.classList.add('inj-screen'); }
+  if (!injuryMapInstance) {
+    injuryMapSkeleton(false);
+    injuryMapRestoreLegacy();
+    return;
+  }
+  injuryScreen.classList.remove('card');
+  injuryScreen.classList.add('inj-screen');
+  /* مابنشيلش السكيلتون ولا القديمة غير لما الخريطة تخلص تحميل أصولها —
+     mountInjuryMap بترجع قبل ما الصور والأوفرلايز تتحمّل. */
+  var ready = injuryMapInstance.ready || Promise.resolve();
+  ready.then(function () {
+    injuryMapSkeleton(false);
+    injuryMapRemoveLegacy();
+  }).catch(function () {
+    injuryMapInstance = null;
+    injuryMapSkeleton(false);
+    injuryMapRestoreLegacy();
+  });
 }
 
 async function injuryMapAttach() {
@@ -33430,7 +35416,7 @@ async function injuryMapAttach() {
     injuryMapInstance.close();
     injuryMapInstance = null;
   }
-  if (injuryMapInstance) { injuryMapInstance.open(); return; }
+  if (injuryMapInstance) { injuryMapSkeleton(false); injuryMapInstance.open(); return; }
   if (injuryMapPending) return injuryMapPending;
   injuryMapPending = injuryMapLoad();
   try { await injuryMapPending; } finally { injuryMapPending = null; }
@@ -33439,16 +35425,10 @@ async function injuryMapAttach() {
 /* بلاغ إصابة من جوه فريق (سكواد): بيوصل للمدرب الرئيسي والجهاز الفني للفريق كمان */
 let injurySquadCtx = null;
 function openInjuryFromSquad(sq) {
-  injurySquadCtx = sq ? { id: sq.id, name: sq.name || '', staff: sqLeadAndStaff(sq).map(function (e) { return String(e).toLowerCase(); }) } : null;
-  showScreen(injuryScreen);
-  resetInjuryForm();
-  loadInjuryHistory();
+  openInjuryScreen(sq ? { id: sq.id, name: sq.name || '', staff: sqLeadAndStaff(sq).map(function (e) { return String(e).toLowerCase(); }) } : null);
 }
 document.getElementById('report-injury-btn').addEventListener('click', function () {
-  injurySquadCtx = null;
-  showScreen(injuryScreen);
-  resetInjuryForm();
-  loadInjuryHistory();
+  openInjuryScreen(null);
 });
 
 document.getElementById('injury-back-btn').addEventListener('click', function () {
@@ -33460,6 +35440,7 @@ document.getElementById('injury-back-btn').addEventListener('click', function ()
 /* ============================ بلاغات الإصابة — شاشة المدرب ============================ */
 
 async function fetchClientInjuryReports(email) {
+  await ensureRegionLabels();
   const snapshot = await fetchStaffInjuryReports();
   return snapshot.docs
     .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
@@ -34371,7 +36352,7 @@ async function loadTeamView() {
         }
       });
 
-      if (SPECIALTIES[specialty] && SPECIALTIES[specialty].books) {
+      if (SPECIALTIES[specialty] && SPECIALTIES[specialty].books && !(window.adamIosHidesSpec && window.adamIosHidesSpec(specialty))) {
         const bookBtn = document.createElement('button');
         bookBtn.type = 'button';
         bookBtn.className = 'book-session-btn';
@@ -34850,6 +36831,7 @@ function showProgressTab(key) {
   Object.keys(PROGRESS_PANELS).forEach(function (k) {
     PROGRESS_PANELS[k].classList.toggle('hidden', k !== key);
     PROGRESS_TABS[k].classList.toggle('active', k === key);
+    PROGRESS_TABS[k].setAttribute('aria-pressed', String(k === key));
   });
 }
 
@@ -34860,6 +36842,17 @@ Object.keys(PROGRESS_TABS).forEach(function (key) {
 });
 
 const ibDateInput = document.getElementById('ib-date');
+function paintIbDate() {
+  const display = document.getElementById('ib-date-display');
+  const iso = ibDateInput.value;
+  display.textContent = iso ? iso.split('-').reverse().join('/') : 'DD/MM/YYYY';
+}
+function setIbDate(value) {
+  ibDateInput.value = value;
+  paintIbDate();
+}
+ibDateInput.addEventListener('input', paintIbDate);
+ibDateInput.addEventListener('change', paintIbDate);
 const ibWeightInput = document.getElementById('ib-weight');
 const ibBodyfatInput = document.getElementById('ib-bodyfat');
 const ibMuscleInput = document.getElementById('ib-muscle');
@@ -34894,6 +36887,236 @@ let checkinEntries = [];
 let progressAppointment = null;
 let progressSessions = [];
 
+/* ============================================================
+   ملخص «تقدّمي» فوق شاشة المتابعة (من تصميم v6 · progress2)
+   أسبوع / شهر / 3 شهور: عدد الجلسات، حجم الشغل، أحسن رفعة،
+   رسم حجم الشغل، وتوزيع الحمل على العضلات. بيقرا progressSessions بس.
+   ============================================================ */
+let progressSpan = 7;
+
+function pgSessionsIn(list, days) {
+  const from = new Date();
+  from.setDate(from.getDate() - (days - 1));
+  const fromStamp = dateStamp(from);
+  return (Array.isArray(list) ? list : []).filter(function (r) { return r && r.date >= fromStamp && r.date <= todayStamp; });
+}
+
+function pgExName(ex) {
+  const entry = ex && ex.lib ? libraryEntryById(ex.lib) : null;
+  if (entry && entry.name) {
+    if (typeof entry.name === 'object') return entry.name[lang] || entry.name.ar || entry.name.en || ex.n || '';
+    return entry.name;
+  }
+  return (ex && ex.n) || '';
+}
+
+function pgMuscleName(key) {
+  const k = MUSCLES[key] ? key : sessAppMuscleKey(key);
+  const m = MUSCLES[k];
+  return m ? (lang === 'en' ? m.en : m.ar) : '';
+}
+
+function pgFmtKg(n) { return Math.round(n).toLocaleString('en-US') + ' ' + sqL('كجم', 'kg'); }
+
+function renderProgressSummary() {
+  const box = document.getElementById('progress-summary');
+  if (!box) return;
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'pg-sum-head';
+  const h = document.createElement('h3');
+  h.textContent = (clientEmail && progressTargetEmail === clientEmail) ? sqL('تقدّمي', 'My progress') : sqL('تقدّم العميل', 'Client progress');
+  const chips = document.createElement('div');
+  chips.className = 'pg-sum-chips';
+  [[7, sqL('أسبوع', 'Week')], [28, sqL('شهر', 'Month')], [84, sqL('3 أشهر', '3 months')]].forEach(function (c) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pg-chip' + (progressSpan === c[0] ? ' on' : '');
+    b.textContent = c[1];
+    b.addEventListener('click', function () { progressSpan = c[0]; renderProgressSummary(); });
+    chips.appendChild(b);
+  });
+  head.append(h, chips);
+  box.appendChild(head);
+
+  const rows = pgSessionsIn(progressSessions, progressSpan);
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'hint-text';
+    empty.textContent = progressSessions.length
+      ? sqL('لا توجد جلسات في هذه الفترة. اختر فترة أطول أو أنهِ تمرينًا جديدًا.', 'No sessions in this period. Pick a longer one or finish a new workout.')
+      : sqL('أنهِ أول تمرين من التطبيق ليظهر تقدّمك هنا.', 'Finish your first workout in the app to see your progress here.');
+    adamEmptyArt(empty, 'progress-cutout');
+    box.appendChild(empty);
+    return;
+  }
+
+  /* الأرقام الأساسية */
+  let vol = 0, sets = 0, best = null;
+  rows.forEach(function (r) {
+    vol += Number(r.vol) || 0;
+    sets += Number(r.sets) || 0;
+    (Array.isArray(r.ex) ? r.ex : []).forEach(function (ex) {
+      const w = sessTopWeight(ex.s || []);
+      if (w > 0 && (!best || w > best.w)) best = { w: w, ex: ex };
+    });
+  });
+  const stats = document.createElement('div');
+  stats.className = 'pg-sum-stats';
+  [[rows.length, sqL('جلسة', 'sessions')], [pgFmtKg(vol), sqL('حجم التمرين', 'total volume')], [sets, sqL('مجموعة', 'sets')]].forEach(function (x) {
+    const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = String(x[0]);
+    const sp = document.createElement('span'); sp.textContent = x[1];
+    d.append(b, sp);
+    stats.appendChild(d);
+  });
+  box.appendChild(stats);
+
+  /* رسم حجم الشغل: يومي للأسبوع، أسبوعي للشهر و3 شهور */
+  const daily = sessWeekVolume(progressSessions, todayStamp, progressSpan);
+  let bars = [];
+  if (progressSpan === 7) {
+    const dn = lang === 'en' ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+    bars = daily.map(function (d) { return { v: d.vol, l: dn[new Date(d.date + 'T12:00:00').getDay()] }; });
+  } else {
+    for (let i = 0; i < daily.length; i += 7) {
+      const wk = daily.slice(i, i + 7).reduce(function (a, d) { return a + d.vol; }, 0);
+      const d0 = new Date(daily[i].date + 'T12:00:00');
+      bars.push({ v: wk, l: d0.getDate() + '/' + (d0.getMonth() + 1) });
+    }
+  }
+  const max = bars.reduce(function (m, b) { return Math.max(m, b.v); }, 0) || 1;
+  const chart = document.createElement('div');
+  chart.className = 'pg-sum-chart';
+  chart.setAttribute('role', 'img');
+  chart.setAttribute('aria-label', sqL('حجم التمرين', 'Training volume'));
+  bars.forEach(function (b) {
+    const col = document.createElement('div');
+    col.className = 'pg-bar' + (b.v ? '' : ' zero');
+    const fill = document.createElement('i');
+    fill.style.height = Math.max(b.v ? 6 : 2, Math.round(b.v / max * 100)) + '%';
+    fill.title = pgFmtKg(b.v);
+    const lab = document.createElement('span');
+    lab.textContent = b.l;
+    col.append(fill, lab);
+    chart.appendChild(col);
+  });
+  const cap = document.createElement('p');
+  cap.className = 'pg-sum-cap';
+  cap.textContent = progressSpan === 7 ? sqL('حجم التمرين لكل يوم (كجم)', 'Volume per day (kg)') : sqL('حجم التمرين لكل أسبوع (كجم)، بتاريخ بداية الأسبوع', 'Volume per week (kg), by week start date');
+  box.append(chart, cap);
+
+  /* أحسن رفعة */
+  if (best) {
+    const top = document.createElement('div');
+    top.className = 'pg-sum-best';
+    const im = document.createElement('img');
+    im.alt = ''; im.loading = 'lazy'; im.src = 'adam-icons/trophy.webp';
+    im.onerror = function () { im.remove(); };
+    const tx = document.createElement('div');
+    const s1 = document.createElement('span'); s1.textContent = sqL('أثقل وزن رفعته', 'Heaviest lift');
+    const s2 = document.createElement('b'); s2.textContent = pgFmtKg(best.w) + (pgExName(best.ex) ? ' · ' + pgExName(best.ex) : '');
+    tx.append(s1, s2);
+    top.append(im, tx);
+    box.appendChild(top);
+  }
+
+  /* توزيع الحمل على العضلات (من العضلة الأساسية لكل تمرين) */
+  const split = {};
+  let splitTotal = 0;
+  rows.forEach(function (r) {
+    (Array.isArray(r.ex) ? r.ex : []).forEach(function (ex) {
+      const entry = ex.lib ? libraryEntryById(ex.lib) : null;
+      const pm = entry && (Array.isArray(entry.primaryMuscles) ? entry.primaryMuscles[0] : entry.primaryMuscles);
+      const name = pm ? pgMuscleName(String(pm).split(',')[0].trim()) : '';
+      if (!name) return;
+      const v = sessExVolume(ex.s || []) || (ex.s || []).length;
+      split[name] = (split[name] || 0) + v;
+      splitTotal += v;
+    });
+  });
+  const top5 = Object.keys(split).sort(function (a, b) { return split[b] - split[a]; }).slice(0, 5);
+  if (top5.length && splitTotal) {
+    const t2 = document.createElement('p');
+    t2.className = 'pg-sum-sub';
+    t2.textContent = sqL('أين ذهب مجهودك', 'Where your effort went');
+    box.appendChild(t2);
+    top5.forEach(function (name) {
+      const pct = Math.round(split[name] / splitTotal * 100);
+      const row = document.createElement('div');
+      row.className = 'pg-mu';
+      const lab = document.createElement('span'); lab.textContent = name;
+      const track = document.createElement('div'); track.className = 'pg-mu-track';
+      const fill = document.createElement('i'); fill.style.width = Math.max(4, pct) + '%';
+      track.appendChild(fill);
+      const val = document.createElement('b'); val.textContent = pct + '%';
+      row.append(lab, track, val);
+      box.appendChild(row);
+    });
+  }
+}
+
+/* ============================================================
+   «خلّصت» — ملخص بعد ما العميل يقفل التمرين (من تصميم v6 · done)
+   بيظهر بس لو اتحفظت جلسة فيها مجموعات، ويتقفل بزرار أو بالضغط برّه.
+   ============================================================ */
+function showWorkoutDone(entry) {
+  if (!entry || !entry.sets) return;
+  const old = document.getElementById('wd-sheet');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'wd-sheet';
+  wrap.id = 'wd-sheet';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  const card = document.createElement('div');
+  card.className = 'wd-card';
+  const art = document.createElement('img');
+  art.className = 'wd-art'; art.alt = ''; art.src = 'adam-icons/trophy.webp';
+  art.onerror = function () { art.remove(); };
+  const h = document.createElement('h3');
+  h.textContent = sqL('أحسنت! أنهيت تمرينك', 'Well done! Workout finished');
+  const stats = document.createElement('div');
+  stats.className = 'pg-sum-stats';
+  [[formatClock(entry.dur || 0), sqL('المدة', 'time')], [entry.ex.length, sqL('تمرين', 'exercises')], [entry.sets, sqL('مجموعة', 'sets')]].forEach(function (x) {
+    const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = String(x[0]);
+    const sp = document.createElement('span'); sp.textContent = x[1];
+    d.append(b, sp);
+    stats.appendChild(d);
+  });
+  card.append(art, h, stats);
+  if (entry.vol) {
+    const v = document.createElement('p');
+    v.className = 'wd-vol';
+    v.textContent = sqL('حجم التمرين اليوم: ', 'Today’s volume: ') + pgFmtKg(entry.vol);
+    const why = document.createElement('p');
+    why.className = 'hint-text wd-why';
+    why.textContent = sqL('حجم التمرين = الوزن × عدد التكرارات في كل مجموعة. وزيادته تدريجيًا من أسبوع إلى آخر علامة على تقدّمك.', 'Volume = weight × reps for every set. Raising it little by little week to week shows you are progressing.');
+    card.append(v, why);
+  }
+  const row = document.createElement('div');
+  row.className = 'wd-actions';
+  const close = function () { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = function (e) { if (e.key === 'Escape') close(); };
+  const go = document.createElement('button');
+  go.type = 'button';
+  go.className = 'wd-go';
+  go.textContent = sqL('شاهد تقدّمك', 'See your progress');
+  go.addEventListener('click', function () { close(); const b = document.getElementById('open-progress-btn'); if (b) b.click(); });
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'secondary';
+  ok.textContent = sqL('تم', 'Done');
+  ok.addEventListener('click', close);
+  row.append(go, ok);
+  card.appendChild(row);
+  wrap.appendChild(card);
+  wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(wrap);
+}
+
 /* ---------- سجل الجلسات في شاشة المتابعة (من v6) ---------- */
 function sessionStatText(row) {
   const parts = [];
@@ -34913,6 +37136,7 @@ function sessionPainText(pain) {
 function renderSessionsPanel() {
   const box = document.getElementById('progress-sessions');
   if (!box) return;
+  try { renderProgressSummary(); } catch (e) { /* الملخص اختياري */ }
   box.innerHTML = '';
   const intro = document.createElement('div');
   intro.className = 'add-box';
@@ -34928,6 +37152,7 @@ function renderSessionsPanel() {
     const empty = document.createElement('p');
     empty.className = 'hint-text';
     empty.textContent = t('sess_empty');
+    adamEmptyArt(empty, 'notebook');
     box.appendChild(empty);
     return;
   }
@@ -35047,7 +37272,8 @@ async function openProgress(email, returnScreen, showLabel) {
   clearIbPickedImage();
 
   fillCheckinSelects();
-  if (!ibDateInput.value) ibDateInput.value = dateStamp(new Date());
+  if (!ibDateInput.value) setIbDate(dateStamp(new Date()));
+  else paintIbDate();
 
   showScreen(progressScreen);
   showProgressTab('inbody');
@@ -35217,7 +37443,7 @@ document.getElementById('ib-add-btn').addEventListener('click', async function (
     ibNotesInput.value = '';
     clearIbPickedImage();
     ibClearAi();
-    ibDateInput.value = dateStamp(new Date());
+    setIbDate(dateStamp(new Date()));
     renderInbodyList();
     setStatusMessage(ibMessage, t('ib_saved_msg'), 'success');
     /* المحلّل بيشتغل لوحده بعد الحفظ */
@@ -35412,6 +37638,7 @@ function renderCheckinList() {
     const empty = document.createElement('p');
     empty.className = 'empty';
     empty.textContent = t('checkin_empty');
+    adamEmptyArt(empty, 'clipboard');
     ciList.appendChild(empty);
     return;
   }
@@ -35824,8 +38051,7 @@ function fillStorePayMethodSelect() {
   storePayMethod.innerHTML = '';
   [
     ['vodafone_cash', 'payment_method_vodafone'],
-    ['instapay', 'payment_method_instapay'],
-    ['bank_transfer', 'payment_method_bank']
+    ['instapay', 'payment_method_instapay']
   ].forEach(function (pair) {
     const option = document.createElement('option');
     option.value = pair[0];
@@ -36785,13 +39011,13 @@ function verifySoftStart(user) {
 function renderVerifyBanner(user) {
   const box = document.getElementById('verify-banner');
   if (!box) return;
-  const show = !!(user && user.emailVerified === false && verifyDaysLeft(user) > 0);
+  const show = !!(user && user.emailVerified === false);
   box.classList.toggle('hidden', !show);
   if (!show) return;
   const n = verifyDaysLeft(user);
   box.innerHTML = '';
   const title = document.createElement('strong');
-  title.textContent = fill('vb_title', { n: n, w: lang === 'ar' ? (n >= 3 && n <= 10 ? 'أيام' : 'يوم') : (n === 1 ? 'day' : 'days') });
+  title.textContent = n > 0 ? fill('vb_title', { n: n, w: lang === 'ar' ? (n >= 3 && n <= 10 ? 'أيام' : 'يوم') : (n === 1 ? 'day' : 'days') }) : t('verify_title');
   const text = document.createElement('p');
   const parts = t('vb_text').split('{email}');
   text.appendChild(document.createTextNode(parts[0] || ''));
@@ -36824,7 +39050,7 @@ function renderVerifyBanner(user) {
         const okMsg = document.createElement('strong');
         okMsg.textContent = t('vb_ok');
         box.appendChild(okMsg);
-        setTimeout(function () { box.classList.add('hidden'); }, 2500);
+        setTimeout(function () { location.reload(); }, 1500);
         return;
       }
       msg.textContent = t('verify_not_yet');
@@ -36838,7 +39064,7 @@ function renderVerifyBanner(user) {
 }
 
 function verifyContinueUrl() {
-  return location.href.split('#')[0].split('?')[0];
+  return location.href.split('#')[0].split('?')[0] + '?lang=' + lang;
 }
 
 async function sendVerifyMail(user, message) {
@@ -36998,6 +39224,9 @@ var notifChatLast = {};
 var teamBeforeEdit = {};
 var NOTIF_CHAT_GAP = 3 * 60 * 1000;
 var NOTIF_KEEP_DAYS = 45;
+var NOTIF_PAGE = 50;
+var CHAT_PAGE = 50;
+var notifUnreadTotal = null;
 var FB_MESSAGING_URL = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
 
 
@@ -37146,7 +39375,9 @@ function notifyNewTeamMembers(before, after) {
 /* ---------- الجرس ---------- */
 
 function notifUnreadCount() {
-  return allNotifItems().filter(function (item) { return !item.read; }).length;
+  const loaded = allNotifItems().filter(function (item) { return !item.read; }).length;
+  if (notifUnreadTotal === null) return loaded;
+  return Math.max(loaded, notifUnreadTotal);
 }
 
 /* ---------- طلبات الانضمام في الجرس (للمدير فقط) ----------
@@ -37232,7 +39463,7 @@ function paintNotifBell(screen) {
    * القايمة جوه الدالة مش فوق — الدالة دي بتشتغل من showScreen وقت
    * التحميل، قبل ما أي متغيّر متعرّف تحت ياخد قيمته
    */
-  const hiddenOn = ['welcome-screen', 'login-screen', 'signup-screen', 'verify-screen', 'onboarding-screen', 'notif-screen', 'trial-ended-screen'];
+  const hiddenOn = ['welcome-screen', 'login-screen', 'signup-screen', 'verify-screen', 'onboarding-screen', 'notif-screen', 'trial-ended-screen', 'account-paused-screen'];
   bell.classList.toggle('hidden', !signedIn || hiddenOn.indexOf(id) !== -1);
   bell.setAttribute('aria-label', t('notif_title'));
 
@@ -37256,20 +39487,65 @@ function startNotifListener(email) {
   if (notifFor === email && notifUnsub) return;
   stopNotifListener();
   notifFor = email;
+  /* آخر ٥٠ إشعار بس — بدل قراءة كل إشعارات العميل من أول يوم.
+     محتاج فهرس مركّب: notifications (to ASC, createdAt DESC, __name__ DESC)،
+     scope: Collection — ده اللي فايربيز نفسه بيقترحه للاستعلام ده بالظبط. من غير الفهرس
+     فايربيز بيرفض الاستعلام، والـfallback بيرجع للاستعلام القديم غير المحدود
+     = نفس القراءات القديمة، يعني مفيش توفير. الفهرس شرط تشغيل مش اختياري. */
+  const paint = function (snapshot) {
+    notifItems = snapshot.docs
+      .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
+      .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
+    paintNotifBell();
+    const screen = document.getElementById('notif-screen');
+    if (screen && !screen.classList.contains('hidden')) renderNotifList();
+    cleanOldNotifs();
+  };
+  const attach = function (q, allowFallback) {
+    try {
+      notifUnsub = onSnapshot(q, paint, function (err) {
+        if (allowFallback && err && (err.code === 'failed-precondition' || err.code === 'invalid-argument')) {
+          attach(query(collection(db, 'notifications'), where('to', '==', email)), false);
+          return;
+        }
+        /* القواعد لسه ما اتنشرتش، أو خطأ تاني — الجرس يفضل فاضي */
+      });
+    } catch (error) {
+      notifUnsub = null;
+    }
+  };
+  attach(query(
+    collection(db, 'notifications'),
+    where('to', '==', email),
+    orderBy('createdAt', 'desc'),
+    limit(NOTIF_PAGE)
+  ), true);
+  refreshNotifCount(email);
+}
+
+/* عدّاد الجرس الحقيقي: استعلام تجميعي (aggregation) على غير المقروء كله،
+   مش على الـ٥٠ اللي اتحمّلوا. التجميع بيحسب لكل ١٠٠٠ مستند قراءة واحدة،
+   والفلترين هنا متساويين (to + read) فمش محتاج فهرس مركّب. */
+var notifCountTimer = null;
+/* «تحديد الكل» بينادي refreshNotifCount لكل إشعار — بنلمّها في نداء واحد
+   بعد ٨٠٠ مللي هدوء بدل ٦٠ نداء تجميعي ورا بعض. */
+function refreshNotifCountSoon(email) {
+  if (notifCountTimer) clearTimeout(notifCountTimer);
+  notifCountTimer = setTimeout(function () { notifCountTimer = null; refreshNotifCount(email); }, 800);
+}
+
+async function refreshNotifCount(email) {
+  if (!email) return;
   try {
-    const q = query(collection(db, 'notifications'), where('to', '==', email));
-    notifUnsub = onSnapshot(q, function (snapshot) {
-      notifItems = snapshot.docs
-        .map(function (item) { return Object.assign({ id: item.id }, item.data()); })
-        .sort(function (a, b) { return String(b.createdAt || '').localeCompare(String(a.createdAt || '')); });
-      paintNotifBell();
-      const screen = document.getElementById('notif-screen');
-      if (screen && !screen.classList.contains('hidden')) renderNotifList();
-      cleanOldNotifs();
-    }, function () { /* القواعد لسه ما اتنشرتش — الجرس يفضل فاضي */ });
-  } catch (error) {
-    notifUnsub = null;
-  }
+    const snap = await getCountFromServer(query(
+      collection(db, 'notifications'),
+      where('to', '==', email),
+      where('read', '==', false)
+    ));
+    if (email !== notifFor) return;   /* اتأخر — الحساب اتغيّر، الرقم ده مش بتاعه */
+    notifUnreadTotal = snap.data().count;
+    paintNotifBell();
+  } catch (error) { notifUnreadTotal = null; }
 }
 
 function stopNotifListener() {
@@ -37279,6 +39555,8 @@ function stopNotifListener() {
   notifUnsub = null;
   notifFor = '';
   notifItems = [];
+  notifUnreadTotal = null;   /* عدّاد الحساب اللي فات مايفضلش على الحساب اللي بعده */
+  if (notifCountTimer) { clearTimeout(notifCountTimer); notifCountTimer = null; }
   notifCleaned = false;
   stopJoinWatch();
   paintNotifBell();
@@ -37290,7 +39568,8 @@ function cleanOldNotifs() {
   notifCleaned = true;
   const cutoff = new Date(Date.now() - NOTIF_KEEP_DAYS * 86400000).toISOString();
   (notifItems || [])
-    .filter(function (item) { return item.read && String(item.createdAt || '') < cutoff; })
+    /* إشعار مالوش createdAt مش بيتلمس — مش هنمسح حاجة إحنا مش فاهمين تاريخها */
+    .filter(function (item) { return item.read && item.createdAt && String(item.createdAt) < cutoff; })
     .slice(0, 30)
     .forEach(function (item) {
       deleteDoc(doc(db, 'notifications', item.id)).catch(function () {});
@@ -37379,7 +39658,7 @@ function markNotifRead(item) {
   if (!item || item.read) return;
   item.read = true;
   if (item.local) { joinMarkSeen(item.joinId); return; }
-  updateDoc(doc(db, 'notifications', item.id), { read: true }).catch(function () {});
+  updateDoc(doc(db, 'notifications', item.id), { read: true }).then(function () { refreshNotifCountSoon(notifFor); }).catch(function () {});
 }
 
 function openNotif(item) {
@@ -37451,11 +39730,39 @@ document.getElementById('notif-back-btn').addEventListener('click', function () 
   else showScreen(currentProviderEmail ? clientsScreen : clientScreen);
 });
 
-document.getElementById('notif-mark-all').addEventListener('click', function () {
+document.getElementById('notif-mark-all').addEventListener('click', async function () {
   allNotifItems().filter(function (item) { return !item.read; }).slice(0, 60).forEach(markNotifRead);
   paintNotifBell();
   renderNotifList();
+  /* المحمّل بس هو اللي اتعلّم فوق. لو فيه غير مقروء أقدم من الـ٥٠ المحمّلين،
+     العدّاد هيفضل فوق الصفر للأبد — فبنجيب صفحة محدودة منهم ونعلّمها.
+     بيشتغل على الضغطة بس، وبحد أقصى ١٠٠ مستند (= ١٠٠ كتابة في أسوأ حالة). */
+  await markAllUnreadOnServer(notifFor);
 });
+
+async function markAllUnreadOnServer(email) {
+  if (!email) return;
+  /* اللي على الشاشة اتعلم خلاص (markNotifRead). بنستنى لحظة عشان كتاباتهم
+     توصل للسيرفر قبل ما نسأل عنه، وبنستثني الـids بتاعتهم من الدفعة التانية —
+     من غير كده ممكن نكتب على نفس المستند مرتين. */
+  await new Promise(function (r) { setTimeout(r, 600); });
+  const handled = {};
+  (notifItems || []).forEach(function (n) { handled[n.id] = true; });
+  try {
+    const snap = await getDocs(query(
+      collection(db, 'notifications'),
+      where('to', '==', email),
+      where('read', '==', false),
+      limit(100)
+    ));
+    let wrote = 0;
+    for (const d of snap.docs) {
+      if (handled[d.id]) continue;
+      try { await updateDoc(doc(db, 'notifications', d.id), { read: true }); wrote++; } catch (e) { /* واحد فشل مش مشكلة */ }
+    }
+    if (wrote) refreshNotifCount(email);
+  } catch (error) { /* الفهرس أو الصلاحية — العدّاد هيفضل على المحمّل */ }
+}
 
 /* ============================================================
    إشعارات الموبايل (والبرنامج مقفول)
@@ -38010,13 +40317,14 @@ document.querySelectorAll('#notif-remind input[data-remind]').forEach(function (
  * من غير ما حد يعرف ليه
  */
 function refreshPushSilently() {
+  const user = auth.currentUser;
   setTimeout(async function () {
     try {
-      if (!pushIsOnHere()) return;
+      if (!user || auth.currentUser !== user || accountPauseEmail || !pushIsOnHere()) return;
       if (!welcomeSettings) await fetchWelcomeSettings();
       if (!pushConfigured()) return;
       const token = await getPushToken(welcomeSettings.vapidKey);
-      if (token) await savePushToken(token);
+      if (token && auth.currentUser === user && !accountPauseEmail) await savePushToken(token);
     } catch (error) { /* المرة الجاية */ }
   }, 4000);
 }
@@ -38199,11 +40507,19 @@ function libQueryTokens(term) {
 function libMediaUrl(ex) {
   if (!ex) return '';
   if (ex._media !== undefined) return ex._media;
+  /* الصور والرسوم مسجّلة بالـid القديم في مصادر قديمة — بنجرّب الـaliases */
+  const aliasIds = (ex && ex._aliasIds) || [];
+  let webp = EXERCISE_WEBP[ex.id];
+  let localMedia = extraLocalMedia[ex.id];
+  for (let i = 0; i < aliasIds.length && (!webp || !localMedia); i++) {
+    if (!webp) webp = EXERCISE_WEBP[aliasIds[i]];
+    if (!localMedia) localMedia = extraLocalMedia[aliasIds[i]];
+  }
   // صورة التمرين المتحركة (WebP) أولًا لو موجودة، والرسمة للي لسه ملوش صورة
-  if (EXERCISE_WEBP[ex.id]) { ex._frames = 0; ex._webp = true; ex._media = EXERCISE_WEBP[ex.id]; return ex._media; }
+  if (webp) { ex._frames = 0; ex._webp = true; ex._media = webp; return ex._media; }
   let path = ex.m || '';
-  if (!path && extraLocalMedia[ex.id]) path = extraLocalMedia[ex.id][0];
-  ex._frames = ex.f || (extraLocalMedia[ex.id] ? extraLocalMedia[ex.id][1] : 0);
+  if (!path && localMedia) path = localMedia[0];
+  ex._frames = ex.f || (localMedia ? localMedia[1] : 0);
   ex._media = path ? ('media/' + path + '.svg') : '';
   return ex._media;
 }
@@ -38211,7 +40527,14 @@ function libMediaUrl(ex) {
 // البرامج المحفوظة قبل كده فيها مسار الرسمة — نعرض الصورة المتحركة مكانها لو موجودة
 function exMediaUpgrade(url) {
   const m = /^media\/(?:[^/]+\/)*([^/.]+)\.svg$/.exec(url || '');
-  return (m && EXERCISE_WEBP[m[1]]) || url;
+  if (!m) return url;
+  if (EXERCISE_WEBP[m[1]]) return EXERCISE_WEBP[m[1]];
+  /* المسار المحفوظ ممكن يكون بالـid القديم — نشوف التمرين الأساسي */
+  if (unifiedById && unifiedById.has(m[1])) {
+    const primary = unifiedById.get(m[1]);
+    if (primary && EXERCISE_WEBP[primary.id]) return EXERCISE_WEBP[primary.id];
+  }
+  return url;
 }
 
 function prepLibEntry(ex) {
@@ -38300,6 +40623,10 @@ function baseLibrary() {
 }
 
 function rebuildLibraryData() {
+  /* الكتالوج الموحّد هو المكتبة. من غير السطر ده أي مكان بينادي
+     ensureExtraLibrary/ensureRemoteLibrary (البيلدر، المستشار، القوالب)
+     بيعيد بناء المكتبة القديمة ويكتب فوق الموحّد بصمت. */
+  if (unifiedList) { libraryData = unifiedList; return; }
   const base = baseLibrary();
   const names = {};
   base.forEach(function (ex) {
@@ -38317,8 +40644,11 @@ function ensureExtraLibrary() {
   if (extraLibPromise) return extraLibPromise;
   extraLibPromise = import('./library/exercises-index.js?v=f9').then(function (mod) {
     extraLocalMedia = Object.assign({}, MEDIA_EXTRA, mod.LOCAL_MEDIA || {});
-    extraLib = (mod.EXERCISE_INDEX || []).map(expandIndexRow);
+    // + التمارين اللي عندهم فن ADAM جاهز في media-adam وكانوا برّه المكتبة
+    extraLib = (mod.EXERCISE_INDEX || []).map(expandIndexRow).concat(EXTRA_EXERCISES.map(expandIndexRow));
     trDict = null;
+    /* الفهرس جه — خريطة التحذيرات القديمة بقت ناقصة، فبنبنيها من جديد */
+    cautionIndex = null;
     // التمارين القديمة ممكن تكون اتجهّزت قبل ما رسومها توصل
     EXERCISE_LIBRARY.forEach(function (ex) { delete ex._media; delete ex._prepped; });
     rebuildLibraryData();
@@ -38347,7 +40677,12 @@ function ensureExerciseDetails() {
 /* الخطوات والنصايح والأخطاء بلغة الواجهة — من أي طبقة جه التمرين */
 function libDetailsOf(ex) {
   const pick = function (v) { return (v && typeof v === 'object') ? (v[lang] || v.ar || v.en || '') : (v || ''); };
-  const d = extraDetails && extraDetails[ex.id];
+  /* التفاصيل مسجّلة بالـid القديم في حالات كتير (٣٧ صف) — بنجرّب
+     الـaliases قبل ما نرجع لتفاصيل التمرين نفسه. */
+  let d = extraDetails && extraDetails[ex.id];
+  if (!d && extraDetails && ex && ex._aliasIds) {
+    for (let i = 0; i < ex._aliasIds.length && !d; i++) d = extraDetails[ex._aliasIds[i]];
+  }
   if (d) {
     const ar = lang === 'ar';
     return { howTo: ar ? d[0] : d[1], cues: (ar ? d[2] : d[3]) || [], mistakes: (ar ? d[4] : d[5]) || [], benefit: '' };
@@ -39303,6 +41638,7 @@ async function advisorPayload(domain) {
 async function advisorSend(text) {
   text = String(text || '').trim();
   if (!text || advisorBusy) return;
+  if (!(await askAiConsent(true))) return;
   const domain = advisorDomain;
   const thread = advisorThreads[domain];
   const input = advEl('advisor-input');
@@ -39373,6 +41709,7 @@ function advisorCustomTag(li, it, kind) {
         await loadMyFoods();
       } else {
         await setDoc(doc(db, 'myExercises', 'ex_' + Date.now()), { createdBy: authEmailLower(), name: it.name, muscle: '', equipment: '', notes: '', howTo: it.howTo || '', goal: '', primaryMuscles: '', secondaryMuscles: '', origin: '', insertion: '', imageUrl: '' });
+        libCacheDrop('myExercises');
       }
       add.textContent = t('adv_added_mylib');
     } catch (error) {
@@ -44295,6 +46632,7 @@ function ibExtraChips(extra) {
     const file = input.files && input.files[0];
     if (!file) return;
     if (file.size > MAX_SOURCE_BYTES) { ibMessage.textContent = t('image_too_big'); return; }
+    if (!(await askAiConsent(true))) { ibMessage.textContent = lang === 'en' ? 'You can type the numbers yourself below.' : 'يمكنك كتابة الأرقام بنفسك في الحقول التالية.'; return; }
     btn.disabled = true;
     ibMessage.textContent = t('ib_ai_reading');
     try {
@@ -44310,7 +46648,7 @@ function ibExtraChips(extra) {
         setStatusMessage(ibMessage, t('ib_ai_not_sheet') + (v.notes ? ' — ' + v.notes : ''), 'warning');
       } else {
         const put = function (el, val) { if (val !== null && val !== undefined && val !== '') el.value = val; };
-        if (v.date) ibDateInput.value = v.date;
+        if (v.date) setIbDate(v.date);
         put(ibWeightInput, v.weight);
         put(ibBodyfatInput, v.bodyFat);
         put(ibMuscleInput, v.muscleMass);
@@ -44331,9 +46669,10 @@ function ibExtraChips(extra) {
   });
 })();
 
-async function ibAnalyzeEntry(entryId) {
+async function ibAnalyzeEntry(entryId, askedByTap) {
   const target = progressTargetEmail;
   if (!target || ibAnalyzing[entryId]) return;
+  if (!(await askAiConsent(!!askedByTap))) return;
   ibAnalyzing[entryId] = 'busy';
   renderInbodyList();
   try {
@@ -44382,7 +46721,7 @@ function ibAnalysisBlock(entry) {
     btn.type = 'button';
     btn.className = 'secondary ib-analyze-btn';
     btn.textContent = state === 'failed' ? t('ib_ai_retry') : t('ib_ai_analyze_btn');
-    btn.addEventListener('click', function () { delete ibAnalyzing[entry.id]; ibAnalyzeEntry(entry.id); });
+    btn.addEventListener('click', function () { delete ibAnalyzing[entry.id]; ibAnalyzeEntry(entry.id, true); });
     box.classList.add('empty');
     if (state === 'failed') box.appendChild(Object.assign(document.createElement('p'), { className: 'hint-text', textContent: t('ib_ai_failed_analyze') }));
     box.appendChild(btn);
@@ -45253,7 +47592,7 @@ function showClientPhysio() {
   const p = clientPhysio;
   box.appendChild(phEl('h2', '', t('ph_client_title')));
   if (!physioHasContent(p)) {
-    box.appendChild(clientStateCard('empty', t('ph_client_empty_title'), t('ph_client_empty')));
+    box.appendChild(clientStateCard('empty', t('ph_client_empty_title'), t('ph_client_empty'), 'physio'));
     return;
   }
   if (p.diagnosis || p.goals) {
@@ -48380,7 +50719,7 @@ async function openDirectoryMigration(host) {
     : 'Only name and specialties are copied — no email, phone or credentials. Pages are created hidden; you can publish them one by one or all.'));
   let rows = [];
   try {
-    const snap = await getDocs(collection(db, 'providers'));
+    const snap = await getDocsCached('providers');
     rows = snap.docs.map(providerFromDoc).filter(function (p) { return p.status !== 'blocked' && providerSpecialties(p).length && (p.name || '').trim(); });
   } catch (e) { host.appendChild(planEl('p', 'message', e.message)); return; }
   const list = planEl('div', 'dir-adm');
@@ -48581,14 +50920,110 @@ function dirToExplore(id, r) {
   return item;
 }
 
+/* ---- الجيمات والنوادي والمتاجر من لوحاتها: الفروع والاشتراكات والخدمات (والصور عند فتح الصفحة) ----
+   القراءة تحتاج تسجيل الدخول، فالزائر غير المسجّل يرى الدليل وحده. البريد لا يظهر للعميل أبدًا:
+   المعرّف مشتق منه ببصمة، والصور تُطلب بمفتاح داخلي محفوظ هنا فقط. */
+const companyExploreKeys = {};
+function coNorm(s) { return String(s || '').trim().toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' '); }
+function coSafeHttps(u) { u = String(u || '').trim(); return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; }
+async function loadCompanyPlaces() {
+  if (!auth || !auth.currentUser) return [];
+  const read = async function (coll) {
+    try { const snap = await getDocs(collection(db, coll)); return snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); }); }
+    catch (e) { return []; }
+  };
+  const all = await Promise.all([read('companyBranches'), read('companyPlans'), read('companyServices')]);
+  const byCo = {};
+  const ord = function (a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')); };
+  all[0].sort(ord).forEach(function (b) {
+    const em = String(b.companyEmail || '').toLowerCase();
+    if (!em || b.status === 'closed' || ['gym', 'club', 'store'].indexOf(b.kind) === -1) return;
+    if (!byCo[em]) byCo[em] = { email: em, name: String(b.companyName || '').trim(), kind: b.kind, branches: [], plans: [], services: [] };
+    byCo[em].branches.push(b);
+  });
+  all[1].sort(ord).forEach(function (p) { const c = byCo[String(p.companyEmail || '').toLowerCase()]; if (c && p.active !== false) c.plans.push(p); });
+  all[2].sort(ord).forEach(function (v) { const c = byCo[String(v.companyEmail || '').toLowerCase()]; if (c && v.active !== false) c.services.push(v); });
+  const out = [];
+  for (const em of Object.keys(byCo)) {
+    const c = byCo[em];
+    if (!c.name || hideTestProviderFromMe({ name: c.name, email: em })) continue;
+    let about = '', contact = null;
+    try {
+      const cs = await getDoc(doc(db, 'companies', em));
+      if (cs.exists()) {
+        const cd = cs.data();
+        about = String(cd.about || '').slice(0, 300);
+        if (cd.phone || cd.whatsapp) contact = { phone: String(cd.phone || ''), whatsapp: String(cd.whatsapp || '') };
+      }
+    } catch (e) { /* بيانات الشركة غير متاحة للعملاء: نكتفي بالفروع */ }
+    const id = 'co_' + (await dirHashId(em)).slice(2, 18);
+    companyExploreKeys[id] = em;
+    const brName = {};
+    c.branches.forEach(function (b) { brName[b.id] = b.name; });
+    const branches = c.branches.map(function (b) {
+      return { id: b.id, name: String(b.name || ''), address: String(b.address || ''), area: String(b.area || ''), hours: String(b.hours || ''), phone: String(b.phone || ''), mapUrl: coSafeHttps(b.mapUrl), status: b.status === 'soon' ? 'soon' : 'open' };
+    });
+    const branchOf = function (x) { return x.branchId && brName[x.branchId] ? brName[x.branchId] : ''; };
+    const cities = [];
+    branches.forEach(function (b) {
+      const label = b.area || b.address || b.name;
+      if (!label) return;
+      const D = window.ADAM_EXPLORE_DATA || {};
+      const known = D.CITIES ? Object.keys(D.CITIES).filter(function (k) { return coNorm(D.CITIES[k].ar) === coNorm(label) || coNorm(D.CITIES[k].en) === coNorm(label); })[0] : '';
+      const key = known || dirSlug(label);
+      if (D.CITIES && !D.CITIES[key]) D.CITIES[key] = { ar: label, en: label };
+      if (!cities.some(function (x) { return x[0] === key; })) cities.push([key, known ? [D.CITIES[key].ar, D.CITIES[key].en] : [label, label]]);
+    });
+    const services = c.services.map(function (v) {
+      const t = String(v.name || '') + (v.desc ? ' — ' + String(v.desc) : '');
+      return { ar: t, en: t, price: Number(v.price) > 0 ? Number(v.price) : 0, branch: branchOf(v) };
+    });
+    const headline = about ? about.split(/[\n.،]/)[0].slice(0, 120) : c.services.map(function (v) { return v.name; }).slice(0, 3).join('، ');
+    out.push({
+      id: id, kind: c.kind, place: true,
+      name: { ar: c.name, en: c.name }, headline: { ar: headline, en: headline }, about: { ar: about, en: about },
+      cities: cities, modes: ['inperson'], langs: [], specs: [], services: services,
+      branches: branches,
+      plans: c.plans.map(function (p) { return { name: String(p.name || ''), price: Number(p.price) || 0, months: Math.max(0, Math.round(Number(p.months) || 0)), perks: String(p.perks || ''), branch: branchOf(p) }; }),
+      trust: 'reviewed', checkedOn: null, credentials: [], contact: contact, sample: false
+    });
+  }
+  return out;
+}
+
 window.ADAM_EXPLORE_REAL = {
   load: async function () {
+    let list = [];
     try {
       const snap = await getDocs(query(collection(db, 'directory'), where('status', '==', 'live')));
-      return snap.docs.map(function (d) { return dirToExplore(d.id, d.data()); }).filter(function (x) { return x.name.ar || x.name.en; });
-    } catch (e) {
-      return [];
-    }
+      list = snap.docs.map(function (d) { return dirToExplore(d.id, d.data()); }).filter(function (x) { return x.name.ar || x.name.en; });
+    } catch (e) { list = []; }
+    let cos = [];
+    try { cos = await loadCompanyPlaces(); } catch (e) { cos = []; }
+    cos.forEach(function (co) {
+      /* لو المكان نفسه مُدرج في الدليل بنفس الاسم والنوع نضيف فروعه وأسعاره إلى صفحته بدل صفحة مكررة */
+      const twin = list.filter(function (x) { return x.kind === co.kind && (coNorm(x.name.ar) === coNorm(co.name.ar) || coNorm(x.name.en) === coNorm(co.name.ar)); })[0];
+      if (!twin) { list.push(co); return; }
+      companyExploreKeys[twin.id] = companyExploreKeys[co.id];
+      twin.place = true; twin.branches = co.branches; twin.plans = co.plans;
+      twin.services = twin.services.concat(co.services);
+      if (!twin.contact && co.contact) twin.contact = co.contact;
+      if (!(twin.about.ar || twin.about.en) && co.about.ar) twin.about = co.about;
+    });
+    return list;
+  },
+  /* صور المكان تُحمَّل عند فتح صفحته فقط لأنها محفوظة داخل قاعدة البيانات وحجمها كبير */
+  photos: async function (id) {
+    const em = companyExploreKeys[id];
+    if (!em) return [];
+    try {
+      const snap = await getDocs(query(collection(db, 'companyPhotos'), where('companyEmail', '==', em)));
+      return snap.docs.map(function (d) { return d.data(); })
+        .filter(function (x) { return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(x.data || '')); })
+        .sort(function (a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); })
+        .slice(0, 24)
+        .map(function (x) { return { src: x.data, caption: String(x.caption || '') }; });
+    } catch (e) { return []; }
   }
 };
 
@@ -49621,7 +52056,7 @@ async function backfillProviderPublic(list) {
   if (!isFullAdminAccount() || !Array.isArray(list)) return;
   const existing = {};
   try {
-    const snap = await getDocs(collection(db, 'providerPublic'));
+    const snap = await getDocsCached('providerPublic');
     snap.docs.forEach(function (d) { existing[d.id] = d.data(); });
   } catch (error) { return; }
   const live = {};
@@ -49741,29 +52176,3 @@ async function backfillTeamEmails(docs) {
     try { await updateDoc(doc(db, 'clients', docs[i].id), { teamEmails: want }); } catch (error) { /* نكمّل */ }
   }
 }
-
-/* ---------- شريط التمرين المصغّر قابل للسحب في أي مكان بالشاشة ---------- */
-(function () {
-  function init() {
-    var el = document.getElementById('focus-mini');
-    if (!el || el.getAttribute('data-drag')) return;
-    el.setAttribute('data-drag', '1');
-    el.style.touchAction = 'none';
-    var drag = null;
-    el.addEventListener('pointerdown', function (e) {
-      if (e.target.closest('button, a, input')) return;
-      var r = el.getBoundingClientRect();
-      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-      try { el.setPointerCapture(e.pointerId); } catch (er) {}
-    });
-    el.addEventListener('pointermove', function (e) {
-      if (!drag) return;
-      var x = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, e.clientX - drag.dx));
-      var y = Math.max(4, Math.min(window.innerHeight - 56, e.clientY - drag.dy));
-      el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.transform = 'none';
-    });
-    function end() { drag = null; }
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-})();
