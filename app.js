@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, getFirestore, limitToLast, getCountFromServer, doc, getDoc, getDocFromServer, setDoc as fbSetDoc, addDoc as fbAddDoc, updateDoc as fbUpdateDoc, deleteDoc as fbDeleteDoc, deleteField, arrayUnion, arrayRemove, collection, getDocs, onSnapshot, query, where, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, getFirestore, limitToLast, getCountFromServer, doc, getDoc, getDocFromServer, setDoc as fbSetDoc, addDoc as fbAddDoc, updateDoc as fbUpdateDoc, deleteDoc as fbDeleteDoc, deleteField, arrayUnion, arrayRemove, collection, getDocs, onSnapshot, query, where, orderBy, limit, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, COACH_EMAIL } from './firebase-config.js';
 import { REHAB_TEMPLATES as BASE_REHAB_TEMPLATES } from './rehab-templates.js';
 import { FOOD_LIBRARY as BASE_FOOD_LIBRARY, FOOD_CATEGORIES, FOOD_UNITS, FOOD_SERVINGS as BASE_FOOD_SERVINGS, CAT_PORTIONS } from './food-library.js';
@@ -1014,6 +1014,16 @@ const TEXT = {
     notif_b_injury_status: 'الحالة الآن: {status}',
     notif_t_booking_new: 'طلب حجز من {name}',
     notif_b_booking_new: 'يوم {date}',
+    notif_t_class_booking_new: 'حجز جديد في الكلاس',
+    notif_b_class_booking_new: '{name} حجز مكانه في {cls}.',
+    notif_t_lead_new: 'طلب انضمام جديد',
+    notif_b_lead_new: '{name} بعت طلب انضمام — راجعه من لوحة التحكم.',
+    notif_t_client_no_team: 'عميل جديد من غير فريق',
+    notif_b_client_no_team: '{name} سجّل وساب اختيار الفريق — محتاج حد يتابعه.',
+    notif_t_payment_approved: 'تم تأكيد اشتراكك',
+    notif_b_payment_approved: 'اشتراك {plan} اتفعّل لحد {until}.',
+    notif_t_payment_rejected: 'طلب الاشتراك محتاج مراجعة',
+    notif_b_payment_rejected: 'طلب {plan} ماتقبلش. كلّم فريقك وهنراجعه معاك.',
     notif_t_booking_status: 'تم تحديث حجزك',
     notif_b_booking_status: 'حجز يوم {date}: {status}',
     notif_t_team_joined: 'عميل جديد في فريقك',
@@ -4153,6 +4163,16 @@ const TEXT = {
     notif_b_injury_status: 'Status now: {status}',
     notif_t_booking_new: 'Booking request from {name}',
     notif_b_booking_new: 'On {date}',
+    notif_t_class_booking_new: 'New class booking',
+    notif_b_class_booking_new: '{name} booked a spot in {cls}.',
+    notif_t_lead_new: 'New join request',
+    notif_b_lead_new: '{name} sent a join request — review it in the admin panel.',
+    notif_t_client_no_team: 'New client without a team',
+    notif_b_client_no_team: '{name} signed up and skipped choosing a team — someone needs to follow up.',
+    notif_t_payment_approved: 'Your subscription is confirmed',
+    notif_b_payment_approved: '{plan} is active until {until}.',
+    notif_t_payment_rejected: 'Your subscription request needs a review',
+    notif_b_payment_rejected: '{plan} was not approved. Talk to your team and we will look at it with you.',
     notif_t_booking_status: 'Your booking was updated',
     notif_b_booking_status: 'Booking on {date}: {status}',
     notif_t_team_joined: 'New client on your team',
@@ -22821,7 +22841,7 @@ document.getElementById('save-nutrition-btn').addEventListener('click', async fu
   if (selfMode) { await persistSelf(true); return; }
   coachMessage.textContent = t('saving');
   try {
-    await setDoc(doc(db, 'nutrition', currentClient), coachNutrition);
+    await setDoc(doc(db, 'nutrition', currentClient), coachNutrition, { merge: true });
     setStatusMessage(coachMessage, t('saved_nutrition'), 'success');
     notifyProgramChange('nutrition', 'nutrition');
   } catch (error) {
@@ -25588,6 +25608,13 @@ async function bookClassSpot(cls, btn) {
   btn.textContent = t('class_booking');
   try {
     await updateDoc(doc(db, 'classes', cls.id), { members: arrayUnion(clientEmail) });
+    /* المدرب لازم يعرف إن حد حجز مكانه في الكلاس */
+    if (cls.coachEmail) {
+      notify(cls.coachEmail, 'class_booking_new', {
+        target: 'classes', about: cls.id || '', aboutName: cls.name || '',
+        params: function () { return { name: clientName || clientEmail, cls: cls.name || '' }; }
+      });
+    }
     showClientClasses(fill('class_booked_ok', { name: cls.name || '' }));
   } catch (error) {
     showClientClasses(t('class_book_failed'));
@@ -27337,6 +27364,11 @@ document.getElementById('lead-submit-btn').addEventListener('click', async funct
       contacted: false,
       accepted: false,
       createdAt: new Date().toISOString()
+    });
+    notify(COACH_EMAIL, 'lead_new', {
+      about: id,
+      aboutName: name,
+      params: function () { return { name: name }; }
     });
     /*
      * الرسالة الترحيبية: بتتبعت فورًا من Google Apps Script.
@@ -31278,6 +31310,7 @@ async function submitPaymentRequest(plan, method, reference, noteText, messageEl
       pendingPayment: {
         planId: plan.id,
         planName: planName(plan),
+        durationMonths: Number(plan.durationMonths) || 1,
         amount: planEffectivePrice(plan),
         method: method,
         reference: reference.trim(),
@@ -32131,8 +32164,11 @@ async function chatPost(payload, preview) {
       if (th.name && th.name !== th.providerEmail) meta.providerName = th.name;
     }
   }
-  await setDoc(chatThreadRef(th), meta, { merge: true });
-  notifyChat(preview);
+  /* الرسالة نفسها اتحفظت خلاص فوق. فشل تحديث رأس المحادثة أو الإشعار
+     مش فشل إرسال — من غير الفصل ده الواجهة بتقول «فشلت» والنص بيتفضى
+     والرسالة تكون محفوظة فعلاً. */
+  try { await setDoc(chatThreadRef(th), meta, { merge: true }); } catch (e) { /* الميتا مش أساسية */ }
+  try { notifyChat(preview); } catch (e) { /* الإشعار مش أساسي */ }
   /* المساعد الذكي بيرد في شات الفريق بس، ومش على الاستيكرات */
   if (th.kind === 'team' && sender === 'client' && payload.text) requestAiReply(payload.text);
 }
@@ -32275,6 +32311,8 @@ async function sendChatMessage() {
   try {
     await chatPost({ text: text }, text);
   } catch (error) {
+    /* الإرسال فشل فعلاً — نرجّع النص عشان مايتكتبش تاني */
+    if (!chatInput.value) chatInput.value = text;
     chatMessage.textContent = problemText(error);
   }
 }
@@ -32754,6 +32792,7 @@ async function submitProviderPaymentRequest(plan, method, reference, noteText, m
       pendingPayment: {
         planId: plan.id,
         planName: planName(plan),
+        durationMonths: Number(plan.durationMonths) || 1,
         amount: planEffectivePrice(plan),
         method: method,
         reference: reference.trim(),
@@ -33870,13 +33909,33 @@ async function renderAdminPaymentsList() {
     approveBtn.addEventListener('click', async function () {
       rowMessage.textContent = t('saving');
       try {
-        const until = new Date();
-        until.setDate(until.getDate() + 30);
+        /* المدة بتيجي من الباقة نفسها — لو الطلب قديم ومفيهوش durationMonths
+           بنقرا مستند الباقة، وآخر حل شهر واحد */
+        let months = Number(payment.durationMonths) || 0;
+        if (!months && payment.planId) {
+          try {
+            const planSnap = await getDoc(doc(db, 'providerPlans', payment.planId));
+            if (planSnap.exists()) months = Number(planSnap.data().durationMonths) || 0;
+          } catch (e) { /* نكمّل بالافتراضي */ }
+        }
+        if (!months || months < 1) months = 1;
+        /* التجديد بيكمل من نهاية الاشتراك الحالي لو لسه في المستقبل */
+        const existing = String((account.accessOverride && account.accessOverride.until) || '');
+        const existingDate = existing ? new Date(existing + 'T00:00:00') : null;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const base = (existingDate && !isNaN(existingDate.getTime()) && existingDate > today) ? existingDate : today;
+        const until = new Date(base.getTime());
+        until.setMonth(until.getMonth() + months);
+        const untilStr = until.toISOString().slice(0, 10);
         await updateDoc(doc(db, account.collectionName, account.email), {
-          'accessOverride.until': until.toISOString().slice(0, 10),
+          'accessOverride.until': untilStr,
           'accessOverride.blocked': deleteField(),
           subscriptionPlan: payment.planId,
           pendingPayment: Object.assign({}, payment, { status: 'approved' })
+        });
+        notify(account.email, 'payment_approved', {
+          params: function () { return { plan: payment.planName || '', until: untilStr }; }
         });
         setStatusMessage(rowMessage, t('payment_approved_msg'), 'success');
         renderAdminPaymentsList();
@@ -33891,6 +33950,9 @@ async function renderAdminPaymentsList() {
         await setDoc(doc(db, account.collectionName, account.email), {
           pendingPayment: Object.assign({}, payment, { status: 'rejected' })
         }, { merge: true });
+        notify(account.email, 'payment_rejected', {
+          params: function () { return { plan: payment.planName || '' }; }
+        });
         setStatusMessage(rowMessage, t('payment_rejected_admin_msg'), 'success');
         renderAdminPaymentsList();
       } catch (error) {
@@ -35028,7 +35090,16 @@ document.getElementById('team-save-btn').addEventListener('click', async functio
 
 document.getElementById('team-skip-btn').addEventListener('click', async function () {
   try {
-    await setDoc(doc(db, 'clients', onboardingEmail), { onboarded: true }, { merge: true });
+    await setDoc(doc(db, 'clients', onboardingEmail), {
+      onboarded: true,
+      needsCoach: true,
+      needsCoachAt: new Date().toISOString()
+    }, { merge: true });
+    notify(COACH_EMAIL, 'client_no_team', {
+      about: onboardingEmail,
+      aboutName: (document.getElementById('ob-name') && document.getElementById('ob-name').value) || onboardingEmail,
+      params: function () { return { name: (document.getElementById('ob-name') && document.getElementById('ob-name').value) || onboardingEmail }; }
+    });
   } catch (error) {
     // مش هنوقف العميل بسبب فشل الخطوة دي، هيقدر يختار فريقه بعدين
   }
@@ -35207,6 +35278,8 @@ async function injuryRecipientsRender() {
       if (!hit.length) return;
       var email = String(d.id || data.email || '').toLowerCase();
       if (!email) return;
+      /* نفس فلتر قايمة الفريق: حسابات الاختبار ماتوصلش لعميل حقيقي */
+      if (hideTestProviderFromMe({ name: data.name || '', email: email })) return;
       list.push({ email: email, name: data.name || email, specs: hit });
     });
   } catch (error) { list = []; }
@@ -35495,7 +35568,6 @@ async function injuryMapLoad() {
   if (!mod) {
     try { mod = await import('./injury-map/injury-map.js'); }
     catch (error) {
-      console.error('[injury-map] load failed', error && (error.stack || error.message || error));
       injuryMapSkeleton(false);
       injuryMapRestoreLegacy();
       return;
@@ -35513,7 +35585,6 @@ async function injuryMapLoad() {
       onSubmit: injuryMapSubmit
     });
   } catch (e) {
-    console.error('[injury-map] mount failed', e && (e.stack || e.message || e));
     /* التركيب نفسه فشل: نرجّع القديمة بدل شاشة فاضية */
     injuryMapInstance = null;
     injuryMapSkeleton(false);
@@ -36102,9 +36173,19 @@ async function loadProviderSlots() {
 async function bookSlot(slot, onDone) {
   if (classBookingBlocked()) { onDone(t('class_book_preview'), 'error'); return; }
   try {
-    await updateDoc(doc(db, 'slots', slot.id), { bookedBy: clientEmail, bookedName: clientName || '' });
+    /* الحجز بقى معاملة واحدة: بنقرا الموعد ونتأكد إنه لسه فاضي جوه نفس
+       المعاملة، فالموعد مايتحجزش مرتين لو اتنين دوسوا في نفس اللحظة */
+    await runTransaction(db, async function (tx) {
+      const ref = doc(db, 'slots', slot.id);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('slot-missing');
+      const cur = snap.data() || {};
+      if (cur.bookedBy) throw new Error('slot-taken');
+      tx.update(ref, { bookedBy: clientEmail, bookedName: clientName || '' });
+    });
   } catch (error) {
-    onDone(t('slot_book_failed'), 'error');
+    const taken = error && /slot-taken/.test(String(error.message || ''));
+    onDone(taken ? (lang === 'ar' ? 'الموعد ده اتحجز قبلك — اختار موعد تاني.' : 'Someone booked this time first — pick another.') : t('slot_book_failed'), 'error');
     return;
   }
   try {
@@ -39045,13 +39126,15 @@ async function loadProviderApplicationsAdmin() {
           // نفس منطق إضافة متخصص يدويًا: isMedical بيتحسب من تعريف
           // التخصصات في providers.js عشان أي تخصص جديد يشتغل صح تلقائي
           const appSpecs = providerSpecialties(app);
+          /* merge:true — الموافقة بتضيف التخصص، وممنوع تمسح باقي بيانات
+             المتخصص (pendingPayment / accessOverride / libraryAccess / isAdminTeam) */
           await setDoc(doc(db, 'providers', app.email), {
             name: app.name,
             email: app.email,
             specialty: appSpecs[0] || app.specialty,
             specialties: appSpecs.length ? appSpecs : (app.specialty ? [app.specialty] : []),
             isMedical: specialtiesHaveFlag(appSpecs, 'medical')
-          });
+          }, { merge: true });
           await updateDoc(doc(db, 'providerApplications', app.id), { status: 'approved' });
           setStatusMessage(rowMessage, t('provider_app_approved_msg'), 'success');
           await loadProviderApplicationsAdmin();
