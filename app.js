@@ -6627,8 +6627,10 @@ applyLanguage();
 
 /* ============================ عام ============================ */
 
-const today = new Date().toDateString();
-const todayIndex = (new Date().getDay() + 1) % 7;
+/* التاريخ مش ثابت: تطبيق مفتوح بعد نص الليل لازم يقلب على اليوم الجديد.
+   عشان كده بقوا متغيّرين، وrecomputeToday بتحدّثهم من جديد */
+let today = new Date().toDateString();
+let todayIndex = (new Date().getDay() + 1) % 7;
 
 /* تاريخ بصيغة YYYY-MM-DD — بنستخدمه لسجل الالتزام الأسبوعي */
 function dateStamp(date) {
@@ -6636,7 +6638,37 @@ function dateStamp(date) {
     + String(date.getMonth() + 1).padStart(2, '0') + '-'
     + String(date.getDate()).padStart(2, '0');
 }
-const todayStamp = dateStamp(new Date());
+let todayStamp = dateStamp(new Date());
+
+/* بتحسب اليوم من جديد. بترجّع true لو اليوم اتغيّر فعلًا */
+function recomputeToday() {
+  const now = new Date();
+  const nextToday = now.toDateString();
+  const nextIndex = (now.getDay() + 1) % 7;
+  const nextStamp = dateStamp(now);
+  const changed = (nextToday !== today) || (nextStamp !== todayStamp);
+  today = nextToday;
+  todayIndex = nextIndex;
+  todayStamp = nextStamp;
+  return changed;
+}
+
+/* بعد نص الليل أو بعد رجوع التطبيق من الخلفية: لو اليوم اتغيّر نعيد رسم اللي معتمد عليه */
+function refreshAfterMidnight() {
+  let changed = false;
+  try { changed = recomputeToday(); } catch (e) { changed = false; }
+  if (!changed) return;
+  try {
+    const onClient = clientScreen && !clientScreen.classList.contains('hidden') && clientEmail;
+    if (onClient) loadClient(clientEmail).catch(function () {});
+    else refreshAll();
+  } catch (e) { /* منكسرش الصفحة لو الرسم فشل */ }
+}
+
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) refreshAfterMidnight();
+});
+window.addEventListener('focus', refreshAfterMidnight);
 
 const SECTION_KEYS = ['warmup', 'main', 'cardio', 'mobility', 'flexibility'];
 const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -8051,6 +8083,9 @@ function showScreen(screen) {
   if (shownId && lastShownScreenId && shownId !== lastShownScreenId) closeAdamPlusPanel();
   if (shownId && shownId !== lastShownScreenId && typeof window.ADAM_ANALYSIS?.close === 'function') window.ADAM_ANALYSIS.close({ soft: true });
   if (shownId) lastShownScreenId = shownId;
+  /* سيبنا شاشة العميل: نقفل المشتركين ونفضّي أي تغيير مؤجل */
+  if (shownId && shownId !== 'client-screen') stopClientLiveSync();
+  else if (shownId === 'client-screen') setTimeout(flushPendingRemoteChange, 0);
   [welcomeScreen, trialEndedScreen, loginScreen, signupScreen, onboardingScreen, teamScreen, injuryScreen, teamViewScreen, medLibraryScreen, bookingsScreen, clientsScreen, clearanceScreen, adherenceScreen, classesScreen, classDetailScreen, providersScreen, providerHomeScreen, coachScreen, libraryScreen, mylibScreen, foodScreen, supplementsScreen, clientScreen, clientProfileScreen, subscriptionScreen, providerSubscriptionScreen, adminPanelScreen, chatScreen, chatInboxScreen, calculatorsScreen, progressScreen,
    // بالـ id مش بمتغيّر — showScreen بتشتغل قبل ما تعريفاتهم توصل
    document.getElementById('verify-screen'), document.getElementById('load-error-screen'), document.getElementById('client-account-screen'), document.getElementById('account-paused-screen'), document.getElementById('build-screen'), document.getElementById('notif-screen'), document.getElementById('complaints-screen'),
@@ -8835,6 +8870,7 @@ async function routeUser(user) {
   document.getElementById('client-account-open').classList.add('hidden');
   if (!user) {
     routeSeq++;
+    stopClientLiveSync();
     accountPauseEmail = '';
     accountPauseDialog.close();
     currentProviderEmail = '';
@@ -18926,6 +18962,71 @@ async function loadClient(email) {
     const hello = document.getElementById('home-hello');
     if (hello) hello.textContent = t('problem') + (error.code || error.message);
   }
+  /* بعد ما بيانات العميل اتحمّلت، نبدأ نسمع للتغييرات اللي بتيجي من المدرب */
+  startClientLiveSync(email);
+}
+
+/* ===== التحديث اللحظي لبرنامج العميل =====
+   برنامج التمرين والتغذية والتأهيل كانوا بيتقروا مرة واحدة عند فتح الشاشة،
+   فأي تعديل من المدرب كان محتاج refresh. هنا مشترك واحد لكل مستند، بيتفتح
+   مع شاشة العميل وبيتقفل أول ما نسيبها — ومفيش اشتراك مكرر لنفس الإيميل. */
+let clientLiveUnsubs = [];
+let clientLiveEmail = '';
+let clientRemoteTimer = 0;
+let clientRemotePending = false;
+
+function stopClientLiveSync() {
+  for (let i = 0; i < clientLiveUnsubs.length; i++) {
+    try { clientLiveUnsubs[i](); } catch (e) { /* مشترك مقفول أصلًا */ }
+  }
+  clientLiveUnsubs = [];
+  clientLiveEmail = '';
+  if (clientRemoteTimer) { clearTimeout(clientRemoteTimer); clientRemoteTimer = 0; }
+}
+
+/* شيت مفتوح = العميل بيتفاعل مع حاجة؛ إعادة الرسم في اللحظة دي بتقفل شغله */
+function clientBusyWithSheet() {
+  try {
+    return document.body.classList.contains('focus-open')
+      || document.body.classList.contains('sheet-open')
+      || document.body.classList.contains('story-open');
+  } catch (e) { return false; }
+}
+
+function applyRemoteProgramChange() {
+  clientRemoteTimer = 0;
+  if (!clientEmail) return;
+  if (clientBusyWithSheet()) { clientRemotePending = true; return; }
+  clientRemotePending = false;
+  loadClient(clientEmail).catch(function () { /* هنجرب تاني مع التغيير الجاي */ });
+}
+
+function noteRemoteProgramChange() {
+  if (clientRemoteTimer) clearTimeout(clientRemoteTimer);
+  clientRemoteTimer = setTimeout(applyRemoteProgramChange, 700);
+}
+
+/* لو التغيير جه والشيت مفتوح، بنطبّقه أول ما الشيت يتقفل */
+function flushPendingRemoteChange() {
+  if (clientRemotePending && !clientBusyWithSheet()) applyRemoteProgramChange();
+}
+
+function startClientLiveSync(email) {
+  if (!email) return;
+  if (clientLiveEmail === email && clientLiveUnsubs.length) return;
+  stopClientLiveSync();
+  clientLiveEmail = email;
+  const firstSnap = {};
+  ['workouts', 'nutrition', 'rehab', 'checkins'].forEach(function (coll) {
+    try {
+      const un = onSnapshot(doc(db, coll, email), function () {
+        /* أول لقطة هي نفس البيانات اللي لسه قارينها — مش تغيير */
+        if (!firstSnap[coll]) { firstSnap[coll] = true; return; }
+        noteRemoteProgramChange();
+      }, function () { /* المستمع اتقفل — الشاشة تكمل عادي */ });
+      clientLiveUnsubs.push(un);
+    } catch (e) { /* من غير مستمع لده */ }
+  });
 }
 
 /* عداد على تبويب "استشارة" عند العميل بعدد طلباته اللي لسه محدش رد عليها */
