@@ -35495,6 +35495,7 @@ async function injuryMapLoad() {
   if (!mod) {
     try { mod = await import('./injury-map/injury-map.js'); }
     catch (error) {
+      console.error('[injury-map] load failed', error && (error.stack || error.message || error));
       injuryMapSkeleton(false);
       injuryMapRestoreLegacy();
       return;
@@ -35512,6 +35513,7 @@ async function injuryMapLoad() {
       onSubmit: injuryMapSubmit
     });
   } catch (e) {
+    console.error('[injury-map] mount failed', e && (e.stack || e.message || e));
     /* التركيب نفسه فشل: نرجّع القديمة بدل شاشة فاضية */
     injuryMapInstance = null;
     injuryMapSkeleton(false);
