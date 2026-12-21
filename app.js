@@ -33927,7 +33927,10 @@ async function renderAdminPaymentsList() {
         const base = (existingDate && !isNaN(existingDate.getTime()) && existingDate > today) ? existingDate : today;
         const until = new Date(base.getTime());
         until.setMonth(until.getMonth() + months);
-        const untilStr = until.toISOString().slice(0, 10);
+        /* التاريخ بتوقيت المستخدم مش UTC — toISOString بترجّع اليوم اللي قبله
+           في أي توقيت موجب (زي القاهرة +2) */
+        const pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        const untilStr = until.getFullYear() + '-' + pad2(until.getMonth() + 1) + '-' + pad2(until.getDate());
         await updateDoc(doc(db, account.collectionName, account.email), {
           'accessOverride.until': untilStr,
           'accessOverride.blocked': deleteField(),
