@@ -18970,12 +18970,15 @@ async function loadClient(email) {
    برنامج التمرين والتغذية والتأهيل كانوا بيتقروا مرة واحدة عند فتح الشاشة،
    فأي تعديل من المدرب كان محتاج refresh. هنا مشترك واحد لكل مستند، بيتفتح
    مع شاشة العميل وبيتقفل أول ما نسيبها — ومفيش اشتراك مكرر لنفس الإيميل. */
-let clientLiveUnsubs = [];
-let clientLiveEmail = '';
-let clientRemoteTimer = 0;
-let clientRemotePending = false;
+/* var مش let: showScreen بتتنادى أثناء تحميل الموديول قبل السطر ده،
+   وlet كانت بترمي ReferenceError في أول رسم */
+var clientLiveUnsubs = [];
+var clientLiveEmail = '';
+var clientRemoteTimer = 0;
+var clientRemotePending = false;
 
 function stopClientLiveSync() {
+  if (!clientLiveUnsubs) { clientLiveUnsubs = []; return; }
   for (let i = 0; i < clientLiveUnsubs.length; i++) {
     try { clientLiveUnsubs[i](); } catch (e) { /* مشترك مقفول أصلًا */ }
   }
@@ -19013,7 +19016,7 @@ function flushPendingRemoteChange() {
 
 function startClientLiveSync(email) {
   if (!email) return;
-  if (clientLiveEmail === email && clientLiveUnsubs.length) return;
+  if (clientLiveEmail === email && clientLiveUnsubs && clientLiveUnsubs.length) return;
   stopClientLiveSync();
   clientLiveEmail = email;
   const firstSnap = {};
