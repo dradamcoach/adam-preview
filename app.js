@@ -35246,7 +35246,7 @@ async function injuryRecipientsRender() {
       if (cb.checked) injuryRecipients[p.email] = true; else delete injuryRecipients[p.email];
     });
     var span = document.createElement('span');
-    var specTxt = p.specs.map(function (k) { return specialtyName(k); }).join(' · ');
+    var specTxt = p.specs.map(function (k) { return specialtyName(k, lang === 'ar' ? 'ar' : 'en'); }).join(' · ');
     span.textContent = p.name + (specTxt ? ' — ' + specTxt : '');
     label.appendChild(cb);
     label.appendChild(span);
