@@ -29877,8 +29877,11 @@ document.getElementById('ob-next-btn').addEventListener('click', async function 
     };
     // تجربة مجانية 30 يوم — بس لحساب اتعمل لوحده من صفحة التعريف
     if (onboardingIsNewSignup) {
-      /* التاريخ المحلي مش UTC: بين ١٢ و٢ الصبح كان بيتسجل تاريخ أمس */
-      clientPayload.trialStartedAt = dateStamp(new Date());
+      /* UTC زي ما قواعد Firestore متوقعة — التاريخ المحلي كان بيترفض
+         (permission-denied) فالحساب الجديد ما يقدرش يكمّل. النتيجة إن حساب
+         بيسجّل بين ١٢ و٢ الصبح بيتسجل بتاريخ أمس، وده بيخليه «قديم» —
+         وده الاتجاه الآمن: وصول دائم بدل ما يتقفل */
+      clientPayload.trialStartedAt = new Date().toISOString().slice(0, 10);
       /* جه من لينك صاحبه؟ بنسجّل مين دعاه عشان صاحب المنصة يكافئ الاتنين */
       const inviter = await socInviterFromLink();
       if (inviter && inviter.email !== onboardingEmail) {
@@ -39112,7 +39115,7 @@ async function loadLeadsAdmin() {
             onboarded: false,
             fromLead: true,
             createdBy: authEmailLower(),
-            trialStartedAt: dateStamp(new Date()),
+            trialStartedAt: new Date().toISOString().slice(0, 10),
             createdAt: new Date().toISOString()
           }, { merge: true });
           await updateDoc(doc(db, 'leads', lead.id), { accepted: true, contacted: true });
