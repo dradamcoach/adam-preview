@@ -96,6 +96,8 @@ function previewWriteBlocked(ref) {
  * المجموعة نفسها من هذا الملف، فتظهر التعديلات مباشرة لمن كتبها.
  */
 const READ_CACHE_MS = 5 * 60 * 1000;
+/* حد مستند Firestore ميجا (1,048,576 بايت) — بنسيب هامش للأمان */
+const NUTRITION_DOC_LIMIT = 1000000;
 const READ_CACHE_COLLECTIONS = ['providers', 'providerPublic', 'plans'];
 const readCache = new Map();
 function getDocsCached(name) {
@@ -3119,6 +3121,7 @@ const TEXT = {
     pending_payment_note: 'طلب الدفع قيد المراجعة — سيُفعَّل الاشتراك بمجرد التأكيد',
     payment_rejected_note: 'للأسف رُفض طلب الدفع — يمكنك الإرسال مرة أخرى برقم عملية صحيح',
     payment_plan_unknown: 'مدة الباقة مش محددة — راجع الباقة قبل الموافقة. مفيش أيام اتضافت للعميل',
+    nutrition_too_big: 'خطة التغذية كبرت عن حد المستند — قلّل الأيام أو الأصناف أو قسّمها. الحفظ ماتمّش',
     payment_settings_note: 'حوّل قيمة الخطة عبر أي وسيلة من هذه الوسائل، وأرسل رقم العملية بالأسفل',
     no_payment_settings: 'وسائل الدفع غير جاهزة بعد — تواصل مع فريقك',
     access_blocked_title: 'تم إيقاف الوصول مؤقتًا',
@@ -6269,6 +6272,7 @@ const TEXT = {
     pending_payment_note: 'Your payment request is under review — the subscription will activate once confirmed',
     payment_rejected_note: 'Unfortunately your payment request was rejected — you can resend with a correct transaction number',
     payment_plan_unknown: 'The plan duration is missing — check the plan before approving. Nothing was added to the client.',
+    nutrition_too_big: 'This nutrition plan is larger than the document limit — trim days or items (or split it). Nothing was saved.',
     payment_settings_note: "Transfer the plan's price using any of these, then send the transaction number below",
     no_payment_settings: 'Payment methods are not set up yet — contact your team',
     access_blocked_title: 'Access temporarily paused',
@@ -8314,7 +8318,10 @@ function rehabHasContent(data) {
  * الكوتش ضايفه بنفسه فده اتفاق مباشر بينهم ومش خاضع للتجربة.
  */
 const TRIAL_DAYS = 30;
-/* التجربة رجعت شغالة.
+/* مفتاح التشغيل: true = التجربة مطفية والموقع مفتوح للكل (الوضع الحالي)،
+   false = التجربة شغالة بالحد اللي تحت. التفعيل = تغيير السطر ده لوحده. */
+const FREE_MODE = true;
+/* التجربة جاهزة ومظبوطة، بس مشغّلة لحد ما يبقى فيه طريقة دفع حقيقية.
    TRIAL_FROM_UTC = أول يوم للتجربة (تاريخ UTC صريح).
    الحد الفعلي = أول لحظة من اليوم ده بتوقيت القاهرة، وبيتحسب في الكود بس؛
    الحقل trialStartedAt بيفضل UTC زي ما هو (قواعد Firestore بترفض غير كده).
@@ -8346,6 +8353,8 @@ function trialCutoffMs() {
 }
 
 function trialDaysLeft(clientData) {
+  /* المفتاح ده بيلغي التجربة كلها. لما يتشال، الحد والتجربة بيشتغلوا زي ما هما */
+  if (FREE_MODE) return null;
   if (!clientData || !clientData.trialStartedAt) return null;
   const start = new Date(clientData.trialStartedAt);
   if (isNaN(start.getTime())) return null;
@@ -23014,6 +23023,14 @@ document.getElementById('save-nutrition-btn').addEventListener('click', async fu
   try {
     /* merge:true بيسيب الحقول القديمة — لو البرنامج اتشال لازم يتحذف فعلاً */
     const nutritionPayload = Object.assign({}, coachNutrition);
+    /* فحص الحجم قبل الحفظ: حد مستند Firestore ميجا، وبنحفظ بهامش.
+       من غير الفحص ده الخطة الكبيرة بتفشل في نص الحفظ برسالة غامضة */
+    let nutritionSize = 0;
+    try { nutritionSize = new Blob([JSON.stringify(nutritionPayload)]).size; } catch (sizeError) { nutritionSize = 0; }
+    if (nutritionSize > NUTRITION_DOC_LIMIT) {
+      setStatusMessage(coachMessage, t('nutrition_too_big'), 'error');
+      return;
+    }
     if (!nutritionPayload.program || !nutritionPayload.program.id) nutritionPayload.program = deleteField();
     await setDoc(doc(db, 'nutrition', currentClient), nutritionPayload, { merge: true });
     setStatusMessage(coachMessage, t('saved_nutrition'), 'success');
