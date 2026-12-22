@@ -8336,6 +8336,14 @@ function renderTrialBanner(clientData) {
   trialBanner.classList.remove('hidden');
 }
 
+/* رسم بانر التجربة بعد أي مسار بيفتح شاشة العميل من غير routeUser */
+async function paintTrialBannerFor(email) {
+  try {
+    const snap = await getDoc(doc(db, 'clients', email));
+    if (snap.exists()) renderTrialBanner(snap.data());
+  } catch (error) { /* البانر مش حرج — الشاشة تكمل */ }
+}
+
 showScreen(welcomeScreen);
 
 /* ============================ الدخول ============================ */
@@ -35200,6 +35208,9 @@ document.getElementById('team-save-btn').addEventListener('click', async functio
     notifyNewTeamMembers(teamBeforeEdit, selectedTeam);
     showScreen(clientScreen);
     loadClient(teamEditEmail);
+    /* بعد الأونبوردنج الشاشة بتتفتح من هنا مش من routeUser، فالبانر
+       ماكانش بيترسم غير بعد refresh */
+    paintTrialBannerFor(teamEditEmail);
   } catch (error) {
     teamMessage.textContent = problemText(error);
   }
@@ -35222,6 +35233,7 @@ document.getElementById('team-skip-btn').addEventListener('click', async functio
   }
   showScreen(clientScreen);
   loadClient(onboardingEmail);
+  paintTrialBannerFor(onboardingEmail);
 });
 
 /* ============================ بلاغ الإصابة والألم ============================ */
