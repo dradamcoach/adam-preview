@@ -8302,17 +8302,44 @@ function rehabHasContent(data) {
  * الكوتش ضايفه بنفسه فده اتفاق مباشر بينهم ومش خاضع للتجربة.
  */
 const TRIAL_DAYS = 30;
-/* التجربة رجعت شغالة. الحسابات اللي اتسجلت قبل التاريخ ده بتفضل مفتوحة
-   بالكامل من غير تاريخ انتهاء — عشان محدش شغال على الموقع دلوقتي يتقفل. */
-const TRIAL_FROM = '2026-12-22';
+/* التجربة رجعت شغالة.
+   TRIAL_FROM_UTC = أول يوم للتجربة (تاريخ UTC صريح).
+   الحد الفعلي = أول لحظة من اليوم ده بتوقيت القاهرة، وبيتحسب في الكود بس؛
+   الحقل trialStartedAt بيفضل UTC زي ما هو (قواعد Firestore بترفض غير كده).
+   أي حساب تاريخه قبل الحد ده = قديم → وصول دائم بدون تجربة.
+   عمليًا: القاهرة UTC+2 شتاءً، فالحد = 2026-12-21T22:00:00Z،
+   يعني أي حساب اتسجل قبل ٢ صباحًا بتوقيت القاهرة يوم ٢٢ ديسمبر بيدخل في الفجوة دي. */
+const TRIAL_FROM_UTC = '2026-12-22';
+
+/* حد التجربة كـ UTC milliseconds، محسوب بتوقيت القاهرة من المتصفح نفسه
+   (مش إزاحة مكتوبة بإيد، عشان لو التوقيت الصيفي اتغيّر مايكسرش). */
+function trialCutoffMs() {
+  const [y, m, d] = String(TRIAL_FROM_UTC).split('-').map(Number);
+  if (!y || !m || !d) return NaN;
+  try {
+    const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Cairo', hour12: false,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(probe).reduce(function (a, p) { a[p.type] = p.value; return a; }, {});
+    const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      Number(parts.hour) % 24, Number(parts.minute), Number(parts.second));
+    const offsetMs = asUtc - probe.getTime();
+    return Date.UTC(y, m - 1, d, 0, 0, 0) - offsetMs;
+  } catch (error) {
+    /* لو المتصفح مش داعم Intl، ارجع لحد UTC زي الأول بدل ما نكسر الشاشة */
+    return Date.UTC(y, m - 1, d, 0, 0, 0);
+  }
+}
 
 function trialDaysLeft(clientData) {
   if (!clientData || !clientData.trialStartedAt) return null;
   const start = new Date(clientData.trialStartedAt);
   if (isNaN(start.getTime())) return null;
-  /* أي حساب بدأ قبل تاريخ تشغيل التجربة = حساب قديم، مالوش تجربة ولا قفل */
-  const from = new Date(TRIAL_FROM + 'T00:00:00');
-  if (!isNaN(from.getTime()) && start.getTime() < from.getTime()) return null;
+  /* أي حساب بدأ قبل حد تشغيل التجربة (بتوقيت القاهرة) = حساب قديم، مالوش تجربة ولا قفل */
+  const cutoff = trialCutoffMs();
+  if (isFinite(cutoff) && start.getTime() < cutoff) return null;
   /* الحساب اللي ضافه مدرب بنفسه مش خاضع للتجربة */
   if (clientData.addedByCoach || clientData.createdBy) return null;
   const passed = Math.floor((Date.now() - start.getTime()) / 86400000);
