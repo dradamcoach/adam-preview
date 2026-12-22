@@ -1,4 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, getFirestore, limitToLast, getCountFromServer, doc, getDoc, getDocFromServer, setDoc as fbSetDoc, addDoc as fbAddDoc, updateDoc as fbUpdateDoc, deleteDoc as fbDeleteDoc, deleteField, arrayUnion, arrayRemove, collection, getDocs, onSnapshot, query, where, orderBy, limit, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig, COACH_EMAIL } from './firebase-config.js';
@@ -158,6 +159,17 @@ const SPORT_TEMPLATES = BASE_SPORT_TEMPLATES.concat(SPORT_TEMPLATES_EXTRA, SPORT
 const MED_LIBRARY_SEED = BASE_MED_LIBRARY_SEED.concat(MED_LIBRARY_SEED_EXTRA, MED_LIBRARY_RD);
 
 const app = initializeApp(firebaseConfig);
+/*
+ * Firebase App Check: يثبت أن الطلبات تأتي من موقع ADAM نفسه لا من برنامج آلي.
+ * مفتاح الموقع عام بطبيعته (مقيّد بنطاقي adamxfit.com و dradamcoach.github.io).
+ * الإلزام غير مفعّل في لوحة Firebase؛ هذا للمراقبة فقط حتى نتأكد من الأرقام.
+ */
+const APP_CHECK_SITE_KEY = '6LfK-0wuAAAAAFII4qndWqRWBtdD4baLS3mKhHf_';
+try {
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+} catch (error) {
+  console.warn('App Check', error);
+}
 const auth = getAuth(app);
 const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
