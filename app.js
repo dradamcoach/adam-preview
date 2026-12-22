@@ -3122,6 +3122,7 @@ const TEXT = {
     payment_rejected_note: 'للأسف رُفض طلب الدفع — يمكنك الإرسال مرة أخرى برقم عملية صحيح',
     payment_plan_unknown: 'مدة الباقة مش محددة — راجع الباقة قبل الموافقة. مفيش أيام اتضافت للعميل',
     nutrition_too_big: 'خطة التغذية كبرت عن حد المستند — قلّل الأيام أو الأصناف أو قسّمها. الحفظ ماتمّش',
+    chat_thread_hidden_warning: 'الرسالة اتحفظت، بس المحادثة ممكن ماتظهرش في الإنبوكس — افتحها من جديد لو مش لاقيها.',
     payment_settings_note: 'حوّل قيمة الخطة عبر أي وسيلة من هذه الوسائل، وأرسل رقم العملية بالأسفل',
     no_payment_settings: 'وسائل الدفع غير جاهزة بعد — تواصل مع فريقك',
     access_blocked_title: 'تم إيقاف الوصول مؤقتًا',
@@ -6273,6 +6274,7 @@ const TEXT = {
     payment_rejected_note: 'Unfortunately your payment request was rejected — you can resend with a correct transaction number',
     payment_plan_unknown: 'The plan duration is missing — check the plan before approving. Nothing was added to the client.',
     nutrition_too_big: 'This nutrition plan is larger than the document limit — trim days or items (or split it). Nothing was saved.',
+    chat_thread_hidden_warning: 'Message sent, but this chat may not appear in the inbox — reopen it if you cannot find it.',
     payment_settings_note: "Transfer the plan's price using any of these, then send the transaction number below",
     no_payment_settings: 'Payment methods are not set up yet — contact your team',
     access_blocked_title: 'Access temporarily paused',
@@ -6633,10 +6635,8 @@ applyLanguage();
 
 /* ============================ عام ============================ */
 
-/* التاريخ مش ثابت: تطبيق مفتوح بعد نص الليل لازم يقلب على اليوم الجديد.
-   عشان كده بقوا متغيّرين، وrecomputeToday بتحدّثهم من جديد */
-let today = new Date().toDateString();
-let todayIndex = (new Date().getDay() + 1) % 7;
+const today = new Date().toDateString();
+const todayIndex = (new Date().getDay() + 1) % 7;
 
 /* تاريخ بصيغة YYYY-MM-DD — بنستخدمه لسجل الالتزام الأسبوعي */
 function dateStamp(date) {
@@ -6644,45 +6644,7 @@ function dateStamp(date) {
     + String(date.getMonth() + 1).padStart(2, '0') + '-'
     + String(date.getDate()).padStart(2, '0');
 }
-let todayStamp = dateStamp(new Date());
-
-/* بتحسب اليوم من جديد. بترجّع true لو اليوم اتغيّر فعلًا */
-function recomputeToday() {
-  const now = new Date();
-  const nextToday = now.toDateString();
-  const nextIndex = (now.getDay() + 1) % 7;
-  const nextStamp = dateStamp(now);
-  const changed = (nextToday !== today) || (nextStamp !== todayStamp);
-  today = nextToday;
-  todayIndex = nextIndex;
-  todayStamp = nextStamp;
-  return changed;
-}
-
-/* بعد نص الليل أو بعد رجوع التطبيق من الخلفية: لو اليوم اتغيّر نعيد رسم اللي معتمد عليه */
-var midnightRefreshPending = false;
-function refreshAfterMidnight() {
-  let changed = false;
-  try { changed = recomputeToday(); } catch (e) { changed = false; }
-  if (changed) midnightRefreshPending = true;
-  if (!midnightRefreshPending) return;
-  /* نفس حماية المزامنة: مفيش إعادة رسم والعميل في نص شغل */
-  if (typeof clientBusyWithSheet === 'function' && clientBusyWithSheet()) {
-    setTimeout(refreshAfterMidnight, 1500);
-    return;
-  }
-  midnightRefreshPending = false;
-  try {
-    const onClient = clientScreen && !clientScreen.classList.contains('hidden') && clientEmail;
-    if (onClient) loadClient(clientEmail).catch(function () {});
-    else refreshAll();
-  } catch (e) { /* منكسرش الصفحة لو الرسم فشل */ }
-}
-
-document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) refreshAfterMidnight();
-});
-window.addEventListener('focus', refreshAfterMidnight);
+const todayStamp = dateStamp(new Date());
 
 const SECTION_KEYS = ['warmup', 'main', 'cardio', 'mobility', 'flexibility'];
 const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -8097,11 +8059,6 @@ function showScreen(screen) {
   if (shownId && lastShownScreenId && shownId !== lastShownScreenId) closeAdamPlusPanel();
   if (shownId && shownId !== lastShownScreenId && typeof window.ADAM_ANALYSIS?.close === 'function') window.ADAM_ANALYSIS.close({ soft: true });
   if (shownId) lastShownScreenId = shownId;
-  /* سيبنا شاشة العميل: نقفل المشتركين ونفضّي أي تغيير مؤجل */
-  if (shownId && shownId !== 'client-screen') stopClientLiveSync();
-  /* مراقب مستلمي البلاغ بيتقفل أول ما نسيب شاشة الإصابة */
-  if (shownId && shownId !== 'injury-screen' && typeof injuryRecipientsUnwatch === 'function') injuryRecipientsUnwatch();
-  else if (shownId === 'client-screen') setTimeout(flushPendingRemoteChange, 0);
   [welcomeScreen, trialEndedScreen, loginScreen, signupScreen, onboardingScreen, teamScreen, injuryScreen, teamViewScreen, medLibraryScreen, bookingsScreen, clientsScreen, clearanceScreen, adherenceScreen, classesScreen, classDetailScreen, providersScreen, providerHomeScreen, coachScreen, libraryScreen, mylibScreen, foodScreen, supplementsScreen, clientScreen, clientProfileScreen, subscriptionScreen, providerSubscriptionScreen, adminPanelScreen, chatScreen, chatInboxScreen, calculatorsScreen, progressScreen,
    // بالـ id مش بمتغيّر — showScreen بتشتغل قبل ما تعريفاتهم توصل
    document.getElementById('verify-screen'), document.getElementById('load-error-screen'), document.getElementById('client-account-screen'), document.getElementById('account-paused-screen'), document.getElementById('build-screen'), document.getElementById('notif-screen'), document.getElementById('complaints-screen'),
@@ -8926,7 +8883,6 @@ async function routeUser(user) {
   document.getElementById('client-account-open').classList.add('hidden');
   if (!user) {
     routeSeq++;
-    stopClientLiveSync();
     accountPauseEmail = '';
     accountPauseDialog.close();
     currentProviderEmail = '';
@@ -19018,88 +18974,6 @@ async function loadClient(email) {
     const hello = document.getElementById('home-hello');
     if (hello) hello.textContent = t('problem') + (error.code || error.message);
   }
-  /* بعد ما بيانات العميل اتحمّلت، نبدأ نسمع للتغييرات اللي بتيجي من المدرب */
-  startClientLiveSync(email);
-}
-
-/* ===== التحديث اللحظي لبرنامج العميل =====
-   برنامج التمرين والتغذية والتأهيل كانوا بيتقروا مرة واحدة عند فتح الشاشة،
-   فأي تعديل من المدرب كان محتاج refresh. هنا مشترك واحد لكل مستند، بيتفتح
-   مع شاشة العميل وبيتقفل أول ما نسيبها — ومفيش اشتراك مكرر لنفس الإيميل. */
-/* var مش let: showScreen بتتنادى أثناء تحميل الموديول قبل السطر ده،
-   وlet كانت بترمي ReferenceError في أول رسم */
-var clientLiveUnsubs = [];
-var clientLiveEmail = '';
-var clientRemoteTimer = 0;
-var clientRemotePending = false;
-
-function stopClientLiveSync() {
-  if (!clientLiveUnsubs) { clientLiveUnsubs = []; return; }
-  for (let i = 0; i < clientLiveUnsubs.length; i++) {
-    try { clientLiveUnsubs[i](); } catch (e) { /* مشترك مقفول أصلًا */ }
-  }
-  clientLiveUnsubs = [];
-  clientLiveEmail = '';
-  if (clientRemoteTimer) { clearTimeout(clientRemoteTimer); clientRemoteTimer = 0; }
-}
-
-/* شيت مفتوح = العميل بيتفاعل مع حاجة؛ إعادة الرسم في اللحظة دي بتقفل شغله */
-function clientBusyWithSheet() {
-  try {
-    if (document.hidden) return true;
-    if (document.body.classList.contains('focus-open')
-      || document.body.classList.contains('sheet-open')
-      || document.body.classList.contains('story-open')) return true;
-    /* العميل بيكتب في حقل أو في نص شغل — إعادة الرسم بتقفل شغله */
-    const active = document.activeElement;
-    if (active && active !== document.body) {
-      const tag = String(active.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable) return true;
-    }
-    return false;
-  } catch (e) { return false; }
-}
-
-function applyRemoteProgramChange() {
-  clientRemoteTimer = 0;
-  if (!clientEmail) return;
-  if (clientBusyWithSheet()) { clientRemotePending = true; return; }
-  clientRemotePending = false;
-  loadClient(clientEmail).catch(function () { /* هنجرب تاني مع التغيير الجاي */ });
-}
-
-function noteRemoteProgramChange() {
-  if (clientRemoteTimer) clearTimeout(clientRemoteTimer);
-  clientRemoteTimer = setTimeout(applyRemoteProgramChange, 700);
-}
-
-/* لو التغيير جه والشيت مفتوح، بنطبّقه أول ما الشيت يتقفل */
-function flushPendingRemoteChange() {
-  if (clientRemotePending && !clientBusyWithSheet()) applyRemoteProgramChange();
-}
-
-/* العميل خلّص كتابة أو قفل شيت: نطبّق اللي كان مستني */
-document.addEventListener('focusout', function () { setTimeout(flushPendingRemoteChange, 0); });
-
-function startClientLiveSync(email) {
-  if (!email) return;
-  if (clientLiveEmail === email && clientLiveUnsubs && clientLiveUnsubs.length) return;
-  stopClientLiveSync();
-  clientLiveEmail = email;
-  const firstSnap = {};
-  ['workouts', 'nutrition', 'rehab', 'checkins'].forEach(function (coll) {
-    try {
-      const un = onSnapshot(doc(db, coll, email), function (snap) {
-        /* كتابة العميل نفسه بترجّع لقطة فورًا (hasPendingWrites) أو من الكاش —
-           دي مش تغيير جاي من المدرب، وإعادة الرسم عليها بتقفل شغل العميل */
-        if (snap && snap.metadata && (snap.metadata.hasPendingWrites || snap.metadata.fromCache)) return;
-        /* أول لقطة هي نفس البيانات اللي لسه قارينها — مش تغيير */
-        if (!firstSnap[coll]) { firstSnap[coll] = true; return; }
-        noteRemoteProgramChange();
-      }, function () { /* المستمع اتقفل — الشاشة تكمل عادي */ });
-      clientLiveUnsubs.push(un);
-    } catch (e) { /* من غير مستمع لده */ }
-  });
 }
 
 /* عداد على تبويب "استشارة" عند العميل بعدد طلباته اللي لسه محدش رد عليها */
@@ -31502,17 +31376,18 @@ async function submitPaymentRequest(plan, method, reference, noteText, messageEl
   messageEl.textContent = t('saving');
   try {
     await setDoc(doc(db, 'clients', targetEmail), {
-      pendingPayment: {
+      /* durationMonths بتتكتب بس لو الباقة لها مدة حقيقية. لو مفيش، الطلب
+         بيتحفظ من غيرها والموافقة هي اللي تقرر (وتقف لو الباقة كمان ملهاش مدة) */
+      pendingPayment: Object.assign({
         planId: plan.id,
         planName: planName(plan),
-        durationMonths: Number(plan.durationMonths) || 1,
         amount: planEffectivePrice(plan),
         method: method,
         reference: reference.trim(),
         note: noteText.trim(),
         submittedAt: new Date().toISOString(),
         status: 'submitted'
-      }
+      }, Number(plan.durationMonths) > 0 ? { durationMonths: Number(plan.durationMonths) } : {})
     }, { merge: true });
     setStatusMessage(messageEl, t('payment_submitted_msg'), 'success');
     return true;
@@ -32376,7 +32251,10 @@ async function chatPost(payload, preview) {
         lastSenderEmail: meta.lastSenderEmail,
         members: meta.members
       }, { merge: true });
-    } catch (metaError2) { /* مش هتظهر في الإنبوكس — الرسالة نفسها محفوظة */ }
+    } catch (metaError2) {
+      /* الرسالة محفوظة بس المحادثة مش هتظهر في الإنبوكس — لازم العميل يعرف */
+      try { chatMessage.textContent = t('chat_thread_hidden_warning'); } catch (warnError) { /* مفيش مكان أعرض فيه */ }
+    }
   }
   try { notifyChat(preview); } catch (e) { /* الإشعار مش أساسي */ }
   /* المساعد الذكي بيرد في شات الفريق بس، ومش على الاستيكرات */
@@ -32999,17 +32877,18 @@ async function submitProviderPaymentRequest(plan, method, reference, noteText, m
   messageEl.textContent = t('saving');
   try {
     await setDoc(doc(db, 'providers', targetEmail), {
-      pendingPayment: {
+      /* durationMonths بتتكتب بس لو الباقة لها مدة حقيقية. لو مفيش، الطلب
+         بيتحفظ من غيرها والموافقة هي اللي تقرر (وتقف لو الباقة كمان ملهاش مدة) */
+      pendingPayment: Object.assign({
         planId: plan.id,
         planName: planName(plan),
-        durationMonths: Number(plan.durationMonths) || 1,
         amount: planEffectivePrice(plan),
         method: method,
         reference: reference.trim(),
         note: noteText.trim(),
         submittedAt: new Date().toISOString(),
         status: 'submitted'
-      }
+      }, Number(plan.durationMonths) > 0 ? { durationMonths: Number(plan.durationMonths) } : {})
     }, { merge: true });
     setStatusMessage(messageEl, t('payment_submitted_msg'), 'success');
     return true;
@@ -35329,12 +35208,15 @@ document.getElementById('team-skip-btn').addEventListener('click', async functio
         needsCoach: true,
         needsCoachAt: new Date().toISOString()
       }, { merge: true });
+    } catch (extraError) { /* الحقلين مش أساسيين — العميل دخل خلاص */ }
+    /* الإشعار بره الـtry: لو القواعد رفضت الحقلين، المدرب لازم يتبلّغ برضه */
+    try {
       notify(COACH_EMAIL, 'client_no_team', {
         about: onboardingEmail,
         aboutName: obSkipName,
         params: function () { return { name: obSkipName }; }
       });
-    } catch (extraError) { /* الحقلين والإشعار مش أساسيين — العميل دخل خلاص */ }
+    } catch (notifyError) { /* الإشعار مش أساسي لدخول العميل */ }
   } catch (error) {
     // مش هنوقف العميل بسبب فشل الخطوة دي، هيقدر يختار فريقه بعدين
   }
@@ -35379,7 +35261,6 @@ function resetInjuryForm() {
   injuryScanBox.classList.add('hidden');
   injuryScanLabel.textContent = t('choose_scan');
   injuryMessage.textContent = '';
-  injuryRecipientsReset();
   refreshHotspots();
 }
 
@@ -35462,133 +35343,6 @@ async function loadInjuryHistory() {
   }
 }
 
-
-/* ---------------------------- اختيار مستلم البلاغ ----------------------------
-   العميل بيختار البلاغ يروح لمين: مدربه/فريقه (محدَّدين مسبقًا) + أي متخصص
-   تأهيل أو علاج طبيعي أو عظام مسجل على المنصة. الاختيار بيتحط في staff
-   بتاع البلاغ، فالـfetch (array-contains) والـnotify بيشتغلوا زي ما هما. */
-var INJURY_RECIPIENT_SPECS = ['rehab', 'physio', 'ortho'];
-var injuryRecipients = null;
-
-function injuryRecipientsBox() {
-  var box = document.getElementById('injury-recipients-box');
-  if (box) return box;
-  /* الشاشة الجديدة wizard: البلوك بيتحط في الخانة اللي موديول injury-map
-     بيرسمها في خطوة الملخص قبل زر الإرسال. لو الموديول مش مركّب (الشاشة القديمة)
-     بنرجع لزر الإرسال القديم. */
-  var slot = injuryScreen.querySelector('[data-recipients]');
-  if (!slot) {
-    /* موديول injury-map مش بيرسم خانة لسه: نعملها بنفسنا قبل زر الإرسال
-       في خطوة الملخص، فالبلوك يبقى في مكانه الصح من غير ما نلمس الموديول. */
-    var cta = injuryScreen.querySelector('button.inj-cta[data-act="send"]') ||
-              injuryScreen.querySelector('button.inj-cta[data-act="reset"]');
-    if (!cta || !cta.parentNode) return null;
-    slot = document.createElement('div');
-    slot.setAttribute('data-recipients', '');
-    cta.parentNode.insertBefore(slot, cta);
-  }
-  box = document.createElement('div');
-  box.id = 'injury-recipients-box';
-  box.style.cssText = 'margin:12px 0;padding:12px;border:1px solid #2f3a34;border-radius:14px';
-  slot.appendChild(box);
-  return box;
-}
-
-function injuryRecipientsReset() {
-  injuryRecipients = null;
-  var box = document.getElementById('injury-recipients-box');
-  if (box) box.innerHTML = '';
-}
-
-async function injuryRecipientsRender() {
-  var box = injuryRecipientsBox();
-  if (!box) return;
-  box.innerHTML = '';
-  var list = [];
-  try {
-    var snap = await getDocsCached('providers');
-    snap.forEach(function (d) {
-      var data = d.data() || {};
-      var specs = providerSpecialties(data);
-      var hit = specs.filter(function (k) { return INJURY_RECIPIENT_SPECS.indexOf(k) !== -1; });
-      if (!hit.length) return;
-      var email = String(d.id || data.email || '').toLowerCase();
-      if (!email) return;
-      /* نفس فلتر قايمة الفريق: حسابات الاختبار ماتوصلش لعميل حقيقي */
-      if (hideTestProviderFromMe({ name: data.name || '', email: email })) return;
-      list.push({ email: email, name: data.name || email, specs: hit });
-    });
-  } catch (error) { list = []; }
-
-  var team = staffListOf(clientRecord).filter(Boolean);
-  if (injuryRecipients === null) {
-    injuryRecipients = {};
-    team.forEach(function (e) { injuryRecipients[e] = true; });
-  }
-
-  if (!list.length && !team.length) { box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-
-  var title = document.createElement('p');
-  title.style.cssText = 'margin:0 0 8px;font-weight:600';
-  title.textContent = lang === 'ar' ? 'تحب البلاغ يروح لمين؟' : 'Who should this report go to?';
-  box.appendChild(title);
-
-  var hint = document.createElement('p');
-  hint.style.cssText = 'margin:0 0 8px;font-size:12px;opacity:.7';
-  hint.textContent = lang === 'ar'
-    ? 'مدربك وفريقك محدَّدين مسبقًا — تقدر تزوّد عليهم متخصص إصابات.'
-    : 'Your coach and team are pre-selected — you can add an injury specialist.';
-  box.appendChild(hint);
-
-  var rows = [], seen = {};
-  team.forEach(function (e) { if (!seen[e]) { seen[e] = 1; rows.push({ email: e, name: e, specs: [] }); } });
-  list.forEach(function (p) { if (!seen[p.email]) { seen[p.email] = 1; rows.push(p); } });
-
-  rows.forEach(function (p) {
-    var label = document.createElement('label');
-    label.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0';
-    var cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !!injuryRecipients[p.email];
-    cb.addEventListener('change', function () {
-      if (cb.checked) injuryRecipients[p.email] = true; else delete injuryRecipients[p.email];
-    });
-    var span = document.createElement('span');
-    var specTxt = p.specs.map(function (k) { return specialtyName(k, lang === 'ar' ? 'ar' : 'en'); }).join(' · ');
-    span.textContent = p.name + (specTxt ? ' — ' + specTxt : '');
-    label.appendChild(cb);
-    label.appendChild(span);
-    box.appendChild(label);
-  });
-}
-
-function injuryRecipientsChosen() {
-  if (!injuryRecipients) return [];
-  return Object.keys(injuryRecipients).filter(function (k) { return injuryRecipients[k]; });
-}
-
-/* الموديول بيعيد رسم الخطوات، فالخانة بتتبني من جديد كل خطوة —
-   نراقب ظهورها ونملاها بالاختيار الحالي من غير ما نضيّع اختيار العميل. */
-var injuryRecipientsObserver = null;
-function injuryRecipientsWatch() {
-  if (injuryRecipientsObserver || !window.MutationObserver) return;
-  injuryRecipientsObserver = new MutationObserver(function () {
-    if (document.getElementById('injury-recipients-box')) return;
-    if (!injuryScreen.querySelector('button.inj-cta[data-act="send"]') &&
-        !injuryScreen.querySelector('button.inj-cta[data-act="reset"]')) return;
-    injuryRecipientsRender();
-  });
-  injuryRecipientsObserver.observe(injuryScreen, { childList: true, subtree: true });
-}
-
-/* المراقب مش بيفضل شغال بعد ما نسيب الشاشة */
-function injuryRecipientsUnwatch() {
-  if (!injuryRecipientsObserver) return;
-  try { injuryRecipientsObserver.disconnect(); } catch (e) { /* مقفول أصلًا */ }
-  injuryRecipientsObserver = null;
-}
-
 document.getElementById('injury-submit-btn').addEventListener('click', async function () {
   if (!selectedInjuryParts.length) {
     injuryMessage.textContent = t('need_injury_parts');
@@ -35597,13 +35351,9 @@ document.getElementById('injury-submit-btn').addEventListener('click', async fun
 
   injuryMessage.textContent = t('saving');
   try {
-    const chosenStaff = injuryRecipients ? injuryRecipientsChosen() : null;
-    const reportedParts = await writeInjuryReport(selectedInjuryParts, injuryDesc.value.trim(), chosenStaff ? { staff: chosenStaff } : {});
-    const nobodyChosen = chosenStaff && chosenStaff.length === 0;
-    setStatusMessage(injuryMessage, nobodyChosen
-      ? (lang === 'ar' ? 'اتسجل بلاغك — بس لسه محتاج حد ياخده. اختار متخصص من القايمة فوق.' : 'Your report is saved — but nobody has picked it up yet. Pick a specialist above.')
-      : t('injury_saved'), nobodyChosen ? '' : 'success');
-    notifyInjuryReport(reportedParts, chosenStaff);
+    const reportedParts = await writeInjuryReport(selectedInjuryParts, injuryDesc.value.trim());
+    setStatusMessage(injuryMessage, t('injury_saved'), 'success');
+    notifyInjuryReport(reportedParts);
     resetInjuryForm();
     if (injuryFilesPicker) injuryFilesPicker.reset();
     loadInjuryHistory();
@@ -35742,8 +35492,6 @@ function openInjuryScreen(ctx) {
   resetInjuryForm();
   ensureRegionLabels();
   injuryHistoryBlockRender();
-  injuryRecipientsRender();
-  injuryRecipientsWatch();
 }
 
 function injuryMapBack() {
@@ -35752,9 +35500,8 @@ function injuryMapBack() {
   showScreen(backToSquad ? sqScreen() : clientScreen);
 }
 
-function notifyInjuryReport(parts, recipients) {
-  var base = (Array.isArray(recipients) && recipients.length) ? recipients.slice() : teamEmailsOf(clientRecord);
-  notify(base.concat(injurySquadCtx ? injurySquadCtx.staff : []).filter(function (e, i, all) { return e && all.indexOf(e) === i; }), 'injury_new', {
+function notifyInjuryReport(parts) {
+  notify(teamEmailsOf(clientRecord).concat(injurySquadCtx ? injurySquadCtx.staff : []).filter(function (e, i, all) { return e && all.indexOf(e) === i; }), 'injury_new', {
     target: 'client', about: clientEmail, aboutName: clientName || '',
     params: function () {
       return { name: clientName || clientEmail, parts: parts.map(bodyPartName).join(lang === 'ar' ? '، ' : ', ') };
@@ -35785,8 +35532,7 @@ async function writeInjuryReport(parts, description, extra) {
 async function injuryMapSubmit(report) {
   const parts = ((report && report.bodyParts) || []).slice();
   const description = [report.summary, report.note].filter(Boolean).join('\n');
-  const chosenStaff = injuryRecipients ? injuryRecipientsChosen() : null;
-  const extra = {
+  await writeInjuryReport(parts, description, {
     injuryMap: {
       regions: report.regions || [],
       place: report.place || '',
@@ -35796,10 +35542,8 @@ async function injuryMapSubmit(report) {
       note: report.note || '',
       clinicalDecision: null
     }
-  };
-  if (chosenStaff) extra.staff = chosenStaff;
-  await writeInjuryReport(parts, description, extra);
-  notifyInjuryReport(parts, chosenStaff);
+  });
+  notifyInjuryReport(parts);
   resetInjuryForm();
   if (injuryFilesPicker) injuryFilesPicker.reset();
   loadInjuryHistory();
