@@ -3118,6 +3118,7 @@ const TEXT = {
     need_payment_fields: 'اختر خطة وطريقة الدفع واكتب رقم العملية',
     pending_payment_note: 'طلب الدفع قيد المراجعة — سيُفعَّل الاشتراك بمجرد التأكيد',
     payment_rejected_note: 'للأسف رُفض طلب الدفع — يمكنك الإرسال مرة أخرى برقم عملية صحيح',
+    payment_plan_unknown: 'مدة الباقة مش محددة — راجع الباقة قبل الموافقة. مفيش أيام اتضافت للعميل',
     payment_settings_note: 'حوّل قيمة الخطة عبر أي وسيلة من هذه الوسائل، وأرسل رقم العملية بالأسفل',
     no_payment_settings: 'وسائل الدفع غير جاهزة بعد — تواصل مع فريقك',
     access_blocked_title: 'تم إيقاف الوصول مؤقتًا',
@@ -6267,6 +6268,7 @@ const TEXT = {
     need_payment_fields: 'Pick a plan and payment method, and enter the transaction number',
     pending_payment_note: 'Your payment request is under review — the subscription will activate once confirmed',
     payment_rejected_note: 'Unfortunately your payment request was rejected — you can resend with a correct transaction number',
+    payment_plan_unknown: 'The plan duration is missing — check the plan before approving. Nothing was added to the client.',
     payment_settings_note: "Transfer the plan's price using any of these, then send the transaction number below",
     no_payment_settings: 'Payment methods are not set up yet — contact your team',
     access_blocked_title: 'Access temporarily paused',
@@ -6654,10 +6656,18 @@ function recomputeToday() {
 }
 
 /* بعد نص الليل أو بعد رجوع التطبيق من الخلفية: لو اليوم اتغيّر نعيد رسم اللي معتمد عليه */
+var midnightRefreshPending = false;
 function refreshAfterMidnight() {
   let changed = false;
   try { changed = recomputeToday(); } catch (e) { changed = false; }
-  if (!changed) return;
+  if (changed) midnightRefreshPending = true;
+  if (!midnightRefreshPending) return;
+  /* نفس حماية المزامنة: مفيش إعادة رسم والعميل في نص شغل */
+  if (typeof clientBusyWithSheet === 'function' && clientBusyWithSheet()) {
+    setTimeout(refreshAfterMidnight, 1500);
+    return;
+  }
+  midnightRefreshPending = false;
   try {
     const onClient = clientScreen && !clientScreen.classList.contains('hidden') && clientEmail;
     if (onClient) loadClient(clientEmail).catch(function () {});
@@ -8085,6 +8095,8 @@ function showScreen(screen) {
   if (shownId) lastShownScreenId = shownId;
   /* سيبنا شاشة العميل: نقفل المشتركين ونفضّي أي تغيير مؤجل */
   if (shownId && shownId !== 'client-screen') stopClientLiveSync();
+  /* مراقب مستلمي البلاغ بيتقفل أول ما نسيب شاشة الإصابة */
+  if (shownId && shownId !== 'injury-screen' && typeof injuryRecipientsUnwatch === 'function') injuryRecipientsUnwatch();
   else if (shownId === 'client-screen') setTimeout(flushPendingRemoteChange, 0);
   [welcomeScreen, trialEndedScreen, loginScreen, signupScreen, onboardingScreen, teamScreen, injuryScreen, teamViewScreen, medLibraryScreen, bookingsScreen, clientsScreen, clearanceScreen, adherenceScreen, classesScreen, classDetailScreen, providersScreen, providerHomeScreen, coachScreen, libraryScreen, mylibScreen, foodScreen, supplementsScreen, clientScreen, clientProfileScreen, subscriptionScreen, providerSubscriptionScreen, adminPanelScreen, chatScreen, chatInboxScreen, calculatorsScreen, progressScreen,
    // بالـ id مش بمتغيّر — showScreen بتشتغل قبل ما تعريفاتهم توصل
@@ -19025,9 +19037,17 @@ function stopClientLiveSync() {
 /* شيت مفتوح = العميل بيتفاعل مع حاجة؛ إعادة الرسم في اللحظة دي بتقفل شغله */
 function clientBusyWithSheet() {
   try {
-    return document.body.classList.contains('focus-open')
+    if (document.hidden) return true;
+    if (document.body.classList.contains('focus-open')
       || document.body.classList.contains('sheet-open')
-      || document.body.classList.contains('story-open');
+      || document.body.classList.contains('story-open')) return true;
+    /* العميل بيكتب في حقل أو في نص شغل — إعادة الرسم بتقفل شغله */
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      const tag = String(active.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || active.isContentEditable) return true;
+    }
+    return false;
   } catch (e) { return false; }
 }
 
@@ -19049,6 +19069,9 @@ function flushPendingRemoteChange() {
   if (clientRemotePending && !clientBusyWithSheet()) applyRemoteProgramChange();
 }
 
+/* العميل خلّص كتابة أو قفل شيت: نطبّق اللي كان مستني */
+document.addEventListener('focusout', function () { setTimeout(flushPendingRemoteChange, 0); });
+
 function startClientLiveSync(email) {
   if (!email) return;
   if (clientLiveEmail === email && clientLiveUnsubs && clientLiveUnsubs.length) return;
@@ -19057,7 +19080,10 @@ function startClientLiveSync(email) {
   const firstSnap = {};
   ['workouts', 'nutrition', 'rehab', 'checkins'].forEach(function (coll) {
     try {
-      const un = onSnapshot(doc(db, coll, email), function () {
+      const un = onSnapshot(doc(db, coll, email), function (snap) {
+        /* كتابة العميل نفسه بترجّع لقطة فورًا (hasPendingWrites) أو من الكاش —
+           دي مش تغيير جاي من المدرب، وإعادة الرسم عليها بتقفل شغل العميل */
+        if (snap && snap.metadata && (snap.metadata.hasPendingWrites || snap.metadata.fromCache)) return;
         /* أول لقطة هي نفس البيانات اللي لسه قارينها — مش تغيير */
         if (!firstSnap[coll]) { firstSnap[coll] = true; return; }
         noteRemoteProgramChange();
@@ -22986,7 +23012,10 @@ document.getElementById('save-nutrition-btn').addEventListener('click', async fu
   if (selfMode) { await persistSelf(true); return; }
   coachMessage.textContent = t('saving');
   try {
-    await setDoc(doc(db, 'nutrition', currentClient), coachNutrition, { merge: true });
+    /* merge:true بيسيب الحقول القديمة — لو البرنامج اتشال لازم يتحذف فعلاً */
+    const nutritionPayload = Object.assign({}, coachNutrition);
+    if (!nutritionPayload.program || !nutritionPayload.program.id) nutritionPayload.program = deleteField();
+    await setDoc(doc(db, 'nutrition', currentClient), nutritionPayload, { merge: true });
     setStatusMessage(coachMessage, t('saved_nutrition'), 'success');
     notifyProgramChange('nutrition', 'nutrition');
   } catch (error) {
@@ -32316,7 +32345,22 @@ async function chatPost(payload, preview) {
   /* الرسالة نفسها اتحفظت خلاص فوق. فشل تحديث رأس المحادثة أو الإشعار
      مش فشل إرسال — من غير الفصل ده الواجهة بتقول «فشلت» والنص بيتفضى
      والرسالة تكون محفوظة فعلاً. */
-  try { await setDoc(chatThreadRef(th), meta, { merge: true }); } catch (e) { /* الميتا مش أساسية */ }
+  /* الرسالة اتحفظت خلاص. لو رأس المحادثة فشل، المحادثة مش هتظهر في الإنبوكس —
+     فبنجرّب نسخة مصغّرة قبل ما نسيبها */
+  try {
+    await setDoc(chatThreadRef(th), meta, { merge: true });
+  } catch (metaError) {
+    try {
+      await setDoc(chatThreadRef(th), {
+        clientEmail: th.clientEmail,
+        lastMessage: meta.lastMessage,
+        lastMessageAt: meta.lastMessageAt,
+        lastSender: meta.lastSender,
+        lastSenderEmail: meta.lastSenderEmail,
+        members: meta.members
+      }, { merge: true });
+    } catch (metaError2) { /* مش هتظهر في الإنبوكس — الرسالة نفسها محفوظة */ }
+  }
   try { notifyChat(preview); } catch (e) { /* الإشعار مش أساسي */ }
   /* المساعد الذكي بيرد في شات الفريق بس، ومش على الاستيكرات */
   if (th.kind === 'team' && sender === 'client' && payload.text) requestAiReply(payload.text);
@@ -34062,12 +34106,18 @@ async function renderAdminPaymentsList() {
            بنقرا مستند الباقة، وآخر حل شهر واحد */
         let months = Number(payment.durationMonths) || 0;
         if (!months && payment.planId) {
+          /* خطط العملاء في plans، وخطط المتخصصين في providerPlans */
+          const planColl = account.collectionName === 'providers' ? 'providerPlans' : 'plans';
           try {
-            const planSnap = await getDoc(doc(db, 'providerPlans', payment.planId));
+            const planSnap = await getDoc(doc(db, planColl, payment.planId));
             if (planSnap.exists()) months = Number(planSnap.data().durationMonths) || 0;
-          } catch (e) { /* نكمّل بالافتراضي */ }
+          } catch (e) { months = 0; }
         }
-        if (!months || months < 1) months = 1;
+        if (!months || months < 1) {
+          /* مدة الباقة مش معروفة = مفيش تخمين. بنوقف ونسأل الأدمن بدل ما ندي شهر */
+          rowMessage.textContent = t('payment_plan_unknown');
+          return;
+        }
         /* التجديد بيكمل من نهاية الاشتراك الحالي لو لسه في المستقبل */
         const existing = String((account.accessOverride && account.accessOverride.until) || '');
         const existingDate = existing ? new Date(existing + 'T00:00:00') : null;
@@ -34075,7 +34125,11 @@ async function renderAdminPaymentsList() {
         today.setHours(0, 0, 0, 0);
         const base = (existingDate && !isNaN(existingDate.getTime()) && existingDate > today) ? existingDate : today;
         const until = new Date(base.getTime());
+        /* setMonth لوحده بيطفح (٣١ يناير + شهر = أوائل مارس)، فبنقصّ لآخر يوم في الشهر الهدف */
+        const baseDay = until.getDate();
+        until.setDate(1);
         until.setMonth(until.getMonth() + months);
+        until.setDate(Math.min(baseDay, new Date(until.getFullYear(), until.getMonth() + 1, 0).getDate()));
         /* التاريخ بتوقيت المستخدم مش UTC — toISOString بترجّع اليوم اللي قبله
            في أي توقيت موجب (زي القاهرة +2) */
         const pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -34086,9 +34140,11 @@ async function renderAdminPaymentsList() {
           subscriptionPlan: payment.planId,
           pendingPayment: Object.assign({}, payment, { status: 'approved' })
         });
-        notify(account.email, 'payment_approved', {
-          params: function () { return { plan: payment.planName || '', until: untilStr }; }
-        });
+        try {
+          notify(account.email, 'payment_approved', {
+            params: function () { return { plan: payment.planName || '', until: untilStr }; }
+          });
+        } catch (notifyError) { /* فشل الإشعار مش فشل الموافقة */ }
         setStatusMessage(rowMessage, t('payment_approved_msg'), 'success');
         renderAdminPaymentsList();
       } catch (error) {
@@ -34102,9 +34158,11 @@ async function renderAdminPaymentsList() {
         await setDoc(doc(db, account.collectionName, account.email), {
           pendingPayment: Object.assign({}, payment, { status: 'rejected' })
         }, { merge: true });
-        notify(account.email, 'payment_rejected', {
-          params: function () { return { plan: payment.planName || '' }; }
-        });
+        try {
+          notify(account.email, 'payment_rejected', {
+            params: function () { return { plan: payment.planName || '' }; }
+          });
+        } catch (notifyError) { /* فشل الإشعار مش فشل الرفض */ }
         setStatusMessage(rowMessage, t('payment_rejected_admin_msg'), 'success');
         renderAdminPaymentsList();
       } catch (error) {
@@ -35245,16 +35303,21 @@ document.getElementById('team-save-btn').addEventListener('click', async functio
 
 document.getElementById('team-skip-btn').addEventListener('click', async function () {
   try {
-    await setDoc(doc(db, 'clients', onboardingEmail), {
-      onboarded: true,
-      needsCoach: true,
-      needsCoachAt: new Date().toISOString()
-    }, { merge: true });
-    notify(COACH_EMAIL, 'client_no_team', {
-      about: onboardingEmail,
-      aboutName: (document.getElementById('ob-name') && document.getElementById('ob-name').value) || onboardingEmail,
-      params: function () { return { name: (document.getElementById('ob-name') && document.getElementById('ob-name').value) || onboardingEmail }; }
-    });
+    /* onboarded في نداء لوحده: لو القواعد رفضت أي حقل تاني، onboarded
+       لازم تتسجل برضه — وإلا العميل يرجع للأونبوردنج كل دخول */
+    await setDoc(doc(db, 'clients', onboardingEmail), { onboarded: true }, { merge: true });
+    const obSkipName = (document.getElementById('ob-name') && document.getElementById('ob-name').value) || onboardingEmail;
+    try {
+      await setDoc(doc(db, 'clients', onboardingEmail), {
+        needsCoach: true,
+        needsCoachAt: new Date().toISOString()
+      }, { merge: true });
+      notify(COACH_EMAIL, 'client_no_team', {
+        about: onboardingEmail,
+        aboutName: obSkipName,
+        params: function () { return { name: obSkipName }; }
+      });
+    } catch (extraError) { /* الحقلين والإشعار مش أساسيين — العميل دخل خلاص */ }
   } catch (error) {
     // مش هنوقف العميل بسبب فشل الخطوة دي، هيقدر يختار فريقه بعدين
   }
@@ -35500,6 +35563,13 @@ function injuryRecipientsWatch() {
     injuryRecipientsRender();
   });
   injuryRecipientsObserver.observe(injuryScreen, { childList: true, subtree: true });
+}
+
+/* المراقب مش بيفضل شغال بعد ما نسيب الشاشة */
+function injuryRecipientsUnwatch() {
+  if (!injuryRecipientsObserver) return;
+  try { injuryRecipientsObserver.disconnect(); } catch (e) { /* مقفول أصلًا */ }
+  injuryRecipientsObserver = null;
 }
 
 document.getElementById('injury-submit-btn').addEventListener('click', async function () {
@@ -36339,6 +36409,8 @@ async function bookSlot(slot, onDone) {
       if (cur.bookedBy) throw new Error('slot-taken');
       tx.update(ref, { bookedBy: clientEmail, bookedName: clientName || '' });
     });
+    /* المعاملة بتتخطى الغلاف اللي بيمسح الكاش، فبنمسحه هنا */
+    try { dropReadCache(doc(db, 'slots', slot.id)); } catch (cacheError) { /* الكاش مش أساسي */ }
   } catch (error) {
     const taken = error && /slot-taken/.test(String(error.message || ''));
     onDone(taken ? (lang === 'ar' ? 'الموعد ده اتحجز قبلك — اختار موعد تاني.' : 'Someone booked this time first — pick another.') : t('slot_book_failed'), 'error');
